@@ -615,8 +615,10 @@
 # The preset selection registry. The shipped preset declarations follow as
 # separate patch files under `presets/`, listed after this file in
 # `package.json` `dsh.bundle.patch`.
+# TSF product (P2): new sessions default to the built-in tsf-pentest preset;
+# the four official preset declarations stay in the roster but disabled.
 - insert:
     - id: agent-preset-registry
       name: '@deepseek-ai/dsh-agent-preset-registry'
       config:
-        default: standard
+        default: tsf-pentest

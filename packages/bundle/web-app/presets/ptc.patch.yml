@@ -4,6 +4,8 @@
 - insert:
     - id: preset-ptc
       name: '@deepseek-ai/dsh-agent-preset'
+      # TSF product (P2): disabled in the shipped roster; tsf-pentest is the default.
+      disabled: true
       config:
         id: ptc
         order: 2

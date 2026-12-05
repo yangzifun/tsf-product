@@ -4,6 +4,9 @@
 - insert:
     - id: preset-standard
       name: '@deepseek-ai/dsh-agent-preset'
+      # TSF product (P2): the shipped roster defaults to tsf-pentest; the official
+      # presets stay declared (disable, don't delete) for upstream parity and tests.
+      disabled: true
       config:
         id: standard
         order: 1

@@ -167,6 +167,16 @@ async function bootWeb(
       { id: 'ui-directory-picker-browse', name: '@deepseek-ai/dsh-client-ui-directory-picker-browse' },
     ] },
     { id: 'agent-preset-registry', config: { default: 'standard' } },
+    // TSF product (P2): the shipped web roster disables the four official preset
+    // declarations and defaults to the built-in tsf-pentest. These mechanics
+    // scenarios exercise the upstream preset definitions, so the fixture restores
+    // them and parks the product declaration; the shipped roster policy itself is
+    // asserted against the composed patches below.
+    { id: 'preset-standard', disabled: false },
+    { id: 'preset-ptc', disabled: false },
+    { id: 'preset-minimal', disabled: false },
+    { id: 'preset-cordis', disabled: false },
+    { id: 'preset-tsf-pentest', disabled: true },
     ...extra,
   ]
   const home = profileHome
@@ -287,6 +297,21 @@ describe('the shipped Web composition', () => {
     expect(listed.map(preset => preset.id).sort()).toEqual(['cordis', 'minimal', 'ptc', 'standard'])
     expect(listed.every(preset => !('path' in preset))).toBe(true)
     expect(ctx.agentPresets.defaultId).toBe('standard')
+  })
+
+  it('ships the TSF product roster: tsf-pentest is the enabled default, officials stay disabled', () => {
+    // Read the shipped composition directly (no fixture overrides): new sessions
+    // must default to the built-in engine preset, and the official declarations
+    // stay present but disabled (the product convention is disable, not delete).
+    const entries = composeEntries([webPatches('dsh-test')])
+    const registry = entries.find(entry => entry.id === 'agent-preset-registry')
+    expect(registry?.config).toMatchObject({ default: 'tsf-pentest' })
+    for (const id of ['preset-standard', 'preset-ptc', 'preset-minimal', 'preset-cordis']) {
+      expect(entries.find(entry => entry.id === id)?.disabled).toBe(true)
+    }
+    const tsf = entries.find(entry => entry.id === 'preset-tsf-pentest')
+    expect(tsf?.disabled).toBeFalsy()
+    expect(tsf?.config).toMatchObject({ id: 'tsf-pentest', order: 1 })
   })
 
   it.each(['standard', 'cordis', 'ptc'] as const)('keeps interruption disabled in %s with Team mode off or on', async (preset) => {
