@@ -65,6 +65,30 @@ jobs:
           Write-Host "Building $($env:GITHUB_SHA) on $($env:GITHUB_REF_NAME)"
           node -e "const p=require('./package.json'); if(p.name!=='@deepseek-ai/dsh-root') throw new Error('unexpected root manifest'); console.log('root', p.name, p.version)"
 
+      - name: Build and test the TSF packages
+        shell: pwsh
+        run: |
+          # The suites import the esbuild artifacts (lib/ is gitignored), so build first.
+          # This gate catches engine/guard/redblue regressions before an installer is produced.
+          $packages = @(
+            '@deepseek-ai/dsh-tsf-pentest',
+            '@deepseek-ai/dsh-tsf-guard',
+            '@deepseek-ai/dsh-tsf-redblue'
+          )
+          foreach ($pkg in $packages) {
+            Write-Host "=== build $pkg ==="
+            pnpm --filter $pkg build
+            if ($LASTEXITCODE -ne 0) { throw "build failed: $pkg" }
+          }
+          foreach ($pkg in $packages) {
+            Write-Host "=== test $pkg ==="
+            $output = pnpm --filter $pkg test 2>&1
+            $code = $LASTEXITCODE
+            $output | Select-Object -Last 12 | ForEach-Object { Write-Host $_ }
+            if ($code -ne 0) { throw "tests failed: $pkg" }
+          }
+          Write-Host 'TSF package build and tests passed'
+
       - name: Write desktop release environment
         shell: pwsh
         run: |
