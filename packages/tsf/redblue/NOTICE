@@ -1,0 +1,13 @@
+TSF 红蓝对抗层（产品内置 bundle）
+Copyright 2026 TSF Product
+
+This product includes software developed as the dsh-tsf-redblue package
+(P4 red-blue adversarial MVP) for the TSF product fork, licensed under the
+Apache License, Version 2.0.
+
+The campaign entity is local-first (workspace SQLite u_tsf_campaigns); the
+platform (VulnHub) is NOT modified. Chain lifecycle tools, credentials,
+ATT&CK caliber and local chain derivation are consumed same-source from
+@deepseek-ai/dsh-tsf-pentest (guard-state / chain-api subpath exports);
+the compliance time-window guard extends the P3 tsf-guard mechanism via
+the shared guard-state extension point without modifying the guard package.

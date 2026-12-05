@@ -1,0 +1,78 @@
+{
+  "name": "@deepseek-ai/dsh-tsf-redblue",
+  "description": "TSF 红蓝对抗层（产品内置 bundle，P4 MVP）：战役实体本地先行（u_tsf_campaigns，中台零改动）+ tsf_campaign_* 状态机/时间窗工具面 + 演练时间窗联动 P3 合规门禁（guard-state 同源快照）+ 链生命周期补口（tsf_chain_get/patch/drafts/outbox 薄委托）+ ATT&CK 覆盖面板（阶段看板×链归属 + 已执行/已验证/未覆盖矩阵）+ tsf-redblue 红蓝编排预设。",
+  "version": "0.2.2-rc.5",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/deepseek-ai/deepseek-harness.git",
+    "directory": "packages/tsf/redblue"
+  },
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./lib/index.js",
+  "engines": {
+    "dsh": ">=0.2.0-rc.1 <0.3.0-0",
+    "node": ">=22.5.0"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./redblue": "./lib/redblue.js",
+    "./client": "./lib/client.js",
+    "./typert": {
+      "default": "./lib/typert.host.js"
+    },
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./redblue/locale/*.json": "./locale/*.json",
+    "./redblue/icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/**/*.js",
+    "src/**",
+    "scripts/**/*.mjs",
+    "preset/**/*.yml",
+    "preset/**/*.md",
+    "locale/*.json",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "dsh": {
+    "engines": {
+      "dsh": ">=0.2.0-rc.1 <0.3.0-0"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-typert-registry"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build-host.mjs && node scripts/build-client.mjs",
+    "build:client": "node scripts/build-client.mjs",
+    "build:host": "node scripts/build-host.mjs",
+    "test": "node --no-warnings test/campaign-store.test.mjs && node --no-warnings test/campaign-tools.test.mjs && node --no-warnings test/window-guard.test.mjs && node --no-warnings test/coverage.test.mjs && node --no-warnings test/chain-tools.test.mjs && node --no-warnings test/panels.test.mjs && node --no-warnings test/typert-parity.test.mjs && node --no-warnings test/preset-sync.test.mjs"
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-tsf-pentest": "workspace:*",
+    "@deepseek-ai/dsh-tools": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "js-yaml": "^4.3.2",
+    "zod": "^4.0.0"
+  }
+}

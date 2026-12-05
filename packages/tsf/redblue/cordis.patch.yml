@@ -1,0 +1,23 @@
+# @deepseek-ai/dsh-tsf-redblue 的产品内置 bundle patch（照 pentest 范式）。
+#
+# 两行 insert：
+#
+# ① tsf-redblue-ui —— 宿主归属行。宿主半是包根 lib/index.js（esbuild 工件）：
+#    战役库就绪（u_tsf_campaigns）+ redblueCampaigns typert 只读服务 + 演练时间窗
+#    guard（tsf-* 门控，与 P3 tsf-guard 叠加的单调拒绝）。DSH 客户端模块扫描器
+#    只把 dsh.client 指向的 bundle 归给 name == 包根名 的那一行，所以必须写
+#    '@deepseek-ai/dsh-tsf-redblue'。面板注册门控在 lib/client.js 内：
+#    agentPreset 为 tsf-* 的会话才注册「战役」视图（order 9）。
+#
+# ② tsf-redblue-preset —— 预设声明占位行（disabled）。产品名册的激活声明统一
+#    维护在 @deepseek-ai/dsh-web-app presets/tsf-redblue.patch.yml（order 2）：
+#    名册 registry 对重复 preset id 直接抛错（Duplicate agent preset），同一 id
+#    只允许一处激活声明。本行保留登记落点与行 id，供声明一致性测试
+#    （test/preset-sync.test.mjs）对照。
+- insert:
+    - id: tsf-redblue-ui
+      name: '@deepseek-ai/dsh-tsf-redblue'
+
+    - id: tsf-redblue-preset
+      name: '@deepseek-ai/dsh-agent-preset'
+      disabled: true
