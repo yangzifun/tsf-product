@@ -48,7 +48,11 @@ export function resolveNpmRegistry(env) {
   let url
   try { url = new URL(configured) }
   catch { throw new Error(`desktop release environment: ${NPM_REGISTRY_ENV} must be an HTTPS origin`) }
-  if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== ''
+  // TSF fork: allow a loopback HTTP registry (curl-backed local proxy) for build networks
+  // where pnpm's bundled undici cannot fetch registry metadata directly. HTTPS remains
+  // required for every non-loopback origin.
+  const loopbackHttp = url.protocol === 'http:' && (url.hostname === '127.0.0.1' || url.hostname === 'localhost')
+  if ((url.protocol !== 'https:' && !loopbackHttp) || url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== ''
     || (url.pathname !== '/' && url.pathname !== '')) {
     throw new Error(`desktop release environment: ${NPM_REGISTRY_ENV} must be an HTTPS origin without credentials, path, query, or fragment`)
   }

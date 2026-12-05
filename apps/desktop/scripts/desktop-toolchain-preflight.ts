@@ -44,6 +44,10 @@ async function probeTar(): Promise<string | undefined> {
 }
 
 async function probeWindowsInstallerToolchain(environment: NodeJS.ProcessEnv): Promise<DesktopToolchainProbeFailure[]> {
+  // TSF fork: DSH_DESKTOP_SKIP_INSTALLER_UI=1 skips the NSIS installer-UI helper compile
+  // (needs VS C++ build tools) for unpacked --dir verification builds on hosts without MSVC.
+  // NSIS targets still fail loudly later without the generated installer-ui assets.
+  if (environment.DSH_DESKTOP_SKIP_INSTALLER_UI === '1') return []
   const failures: DesktopToolchainProbeFailure[] = []
   const programFiles = environment['ProgramFiles(x86)']
   const vswhere = programFiles === undefined
