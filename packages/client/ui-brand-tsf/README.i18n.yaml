@@ -1,0 +1,46 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/client/ui-brand-tsf/README.md
+/:
+  en: 0ed22f4e903d3a82
+  zh: 89c72301afea4d1d
+/deepseek-ai-dsh-client-ui-brand-tsf:
+  en: 0b6263ae1de39e70
+  zh: 57e6ffaaf0647a3f
+/deepseek-ai-dsh-client-ui-brand-tsf/summary:
+  en: c6a5fde6927e71ff
+  zh: 5d1039f872525862
+/deepseek-ai-dsh-client-ui-brand-tsf/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 9f0336825ccdaacd
+/deepseek-ai-dsh-client-ui-brand-tsf/use-this-package:
+  en: f709a81b19fcf380
+  zh: 89afcf411e0f8bc2
+/deepseek-ai-dsh-client-ui-brand-tsf/use-this-package/mounting-the-brand:
+  en: fca4b68b314495a7
+  zh: dcfdb9fc1e1e916a
+/deepseek-ai-dsh-client-ui-brand-tsf/use-this-package/home-decoration:
+  en: 87472d693a97ea60
+  zh: e02b64af58036328
+/deepseek-ai-dsh-client-ui-brand-tsf/use-this-package/replacing-the-brand:
+  en: 3fd4b315b27cfa23
+  zh: d6c619f43166358d
+/deepseek-ai-dsh-client-ui-brand-tsf/understand-the-implementation:
+  en: b492725b7ee8afab
+  zh: 6b8d7c76823af677
+/deepseek-ai-dsh-client-ui-brand-tsf/further-exploration:
+  en: 268cb9edf0c7d2f0
+  zh: 149765a846581d53
+/deepseek-ai-dsh-client-ui-brand-tsf/model-experience:
+  en: 618008c7641070e7
+  zh: e3c20e6862f0debb
+/deepseek-ai-dsh-client-ui-brand-tsf/model-experience/kv-cache-effect:
+  en: ca75c51c89c2c9b0
+  zh: 2064958b0754647e
+/deepseek-ai-dsh-client-ui-brand-tsf/known-limitations-and-deferred-work:
+  en: e6691250ee9ac8eb
+  zh: 69a7aeb4fb58a84a
+/deepseek-ai-dsh-client-ui-brand-tsf/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: e88aeb617ffb74ea
