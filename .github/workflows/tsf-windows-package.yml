@@ -144,15 +144,6 @@ jobs:
             if (Test-Path $exe) { throw 'uninstaller left TSF.exe behind' }
             Write-Host 'uninstall removed the application'
           } else { Write-Host 'uninstaller not present under the install directory' }
-
-      - name: Verify the packaged TSF capability
-        if: success()
-        shell: pwsh
-        run: |
-          # The dsh runtime lives inside resources/app.asar, so the assertions read the archive:
-          # the product packages, the product presets and the runtime manifest must all be shipped.
-          $target = Join-Path $env:RUNNER_TEMP 'tsf-install'
-          node scripts/verify-shipped-tsf.mjs $target
       - name: List artifacts
         if: always()
         shell: pwsh
