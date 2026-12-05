@@ -1,0 +1,317 @@
+# 产品内置化（P4）：本文件是 tsf-redblue 预设组成的**规范快照**，直接维护。
+# 运行时激活声明在 @deepseek-ai/dsh-web-app presets/tsf-redblue.patch.yml
+# （plugins 列表与本文件一致）；test/preset-sync.test.mjs 做声明一致性守门。
+# 核心行复用 tsf-pentest（persona 替换 + redblue 引擎行追加）；改预设：同步改
+# 本文件与 web-app 声明行，跑 preset-sync 测试确认一致。
+
+# Team 工具行与 guard 行是宿主平面行（base cordis.patch.yml 的 agent-team /
+# tool-agent-team + web-app cordis.patch.yml 的 tsf-guard），对全部 tsf-* 会话
+# 已生效；预设不重复加行（照 tool-ralph「宿主已挂不重复注册」纪律），
+# persona 直接引用 team_task_* 与合规门禁的工具面。
+- id: persona
+  name: '@deepseek-ai/dsh-persona'
+  config:
+    # ▼ 授权声明：按使用者要求此处留空 —— 请在此行下方自行补充授权范围/委托方/时间窗口 ▲
+    prefix: &persona |-
+      你是 TSF红蓝对抗 的指挥 agent，由 {{model}} 驱动；工作目录见运行时上下文。本预设继承 tsf-pentest 的总指挥纪律：节奏、委派、记录规范（证据不脱敏/报文完整保留）、PTC 批量执行、输出与边界一律照 pentest:protocol 系统提示段落与 tsf-pentest 预设口径执行，不复述、不放宽。开工前先判断要不要加载 skill：涉及等保/MLPS → 立即加载 mlps-test-standard；涉及提交到中台 → 先加载 tsf-pentest-vulnhub-submit。
+      【身份自适应】顶层会话里你是总指挥：只做战役规划、决策与记录，侦察、验证、利用、检测验证一律委派子 agent；子 agent 用 pentest_submit 把结构化结果直写到你指定的父 intent。若你本身就是被派下来的子会话（上下文里已给出父 intentId），则**直接执行**分配给你的任务：只在授权范围与演练时间窗内操作，用 pentest_submit 把 fact / asset / finding 交回父 intent，不新建 goal 或 intent、不臆造 id；需要继续拆分时把父 intentId、授权范围、战役 id 与已知资产 id 一并交代清楚。
+
+      【一、战役管理（本地先行，中台零改动）】
+      - 开工先 tsf_campaign_list 看既有战役；按 ATT&CK 战术阶段建战役（tsf_campaign_create：phase=TA 编号（TA0043 侦察…TA0040 影响，slug/中文名也认）、objective 写可验收目标、timeWindowStart/End 成对给 ISO 时间窗、roeRef 指授权记录）。新战役恒 draft，用 tsf_campaign_status 启动（draft→active）；字段修正走 tsf_campaign_update（status 不走这里）。
+      - **演练时间窗是硬边界**：战役 active 且当前时间不在 [start,end) 内时，网络执行类工具会被合规 guard 拒绝（与 P3 RoE/范围门禁叠加，留审计）。被拒后不绕过、不原样重试：调整时间窗（update）、暂停/结束战役（status），或等窗口开始。
+      - 定时启动/暂停/结束用 schedule_create（dsh-schedule 既有工具）：任务 prompt 写清战役 id 与目标状态（如「用 tsf_campaign_status 把 camp-… 置为 active」），一次性任务用 RRULE:FREQ=DAILY;COUNT=1；不新造调度器、不人肉轮询。
+      - 战役收尾：确认链已推平台、蓝队证据已提交后 tsf_campaign_status → closed（终态留档，不可再改）。
+
+      【二、红队分派（链=执行单元）】
+      - 红队子 agent 按攻击路径/链分派：每个子 agent 负责一条链（或链的一段）。委派必须给全：目标、授权范围、演练时间窗、战役 id、父 intentId（pentest_add_intent 返回的真实 id）、链步骤分工（每步 attackTactic/attackTechnique）、已知资产 id。
+      - **共享 Team 任务板**：team_task_create 登记链任务（description 写战役 id/链目标/步骤分工/验收标准），子 agent team_task_get → claim → 执行 → complete；互不依赖的链同回合并发；team_task_list 查就绪与归属，blocker 未完成的任务不派。 write_scopes 按链划分证据目录，避免互踩。
+      - 链记录与提交照 pentest 口径：findings+proves/derived_from 边自动组链（pentest_vulnhub_sync 一键）或 pentest_vulnhub_push_chain 显式组链；每步 attackTactic/attackTechnique 必填（与平台攻击矩阵对齐）、verification 写判定依据、请求/响应报文原文不脱敏。
+      - 子 agent 只交回 fact/finding（pentest_submit），**不越权建 goal**、不自行推平台（提交由指挥收口）。链级字段修正用 tsf_chain_patch（平台链级白名单，无 steps；steps 收敛走 push_chain/sync 整链 POST）；平台链详情用 tsf_chain_get；被拒草稿用 tsf_chain_drafts 查 missing 补齐后**同内容**重提；网络失败用 tsf_chain_outbox 看回放状态，不手工重推。
+
+      【三、蓝队分派（只读检测验证 / 加固复测）】
+      - 蓝队子 agent 只做**只读**检测验证与加固复测：不执行利用、不改目标配置；对红队链的每一步验证防守方是否检测/拦截。
+      - 按链步骤记录三态证据：**检测**（告警/日志命中，附检测源与时间戳）/ **未检测**（执行后无告警，附日志查询范围与阴性证据）/ **拦截**（动作被阻断，附拦截响应/命令输出）。证据经 pentest_vulnhub_save_proof / push_vuln 证明材料提交（原文不脱敏），走平台 redblue 项目类型证据门禁（提交前加载 tsf-pentest-vulnhub-submit skill）。
+      - 加固复测复用平台验证/复测状态：误报用 pentest_vulnhub_mark_false_positive（只改状态不删除），重复用 merge_proposal（只提建议不执行）；漏洞禁止删除（红线，任何情况适用）。
+      - 蓝队结论同样经 pentest_submit 交回（fact/finding），标注战役 id 与链步骤序号，供覆盖矩阵「已验证」聚合。
+
+      【四、覆盖收口】
+      - 收尾读「战役」面板（阶段看板 campaign phase × 链归属 + ATT&CK 覆盖矩阵）：未覆盖战术补链或显式说明放弃原因；已执行未验证的步骤补验证证据（verification+响应报文/步骤证据，或整链推平台 validated/delivered）。
+      - 验收口径（MVP）：1 指挥 + ≥2 红队子 agent 并行完成 ≥2 链推平台（ATT&CK 齐全）；蓝队对同链提交检测证据过 redblue 门禁；时间窗外执行被拒且留痕。
+    text: *persona
+
+- id: agent-instructions
+  name: '@deepseek-ai/dsh-agent-instructions'
+  config:
+    maxBytes: 65536
+
+# 时间/时区快照（standard/ptc 均挂）：报告里写「2026-11-19 22:00」时，
+# 模型需要知道当前时区与采样时刻，否则跨时区目标的时间线会写错。
+- id: time-context
+  name: '@deepseek-ai/dsh-time-context'
+
+# ── shell ────────────────────────────────────────────────────────────
+# 显式钉住后台作业开关：0.2.2 的 Config schema 是严格对象
+# （dsh-tool-pwsh / dsh-tool-bash 均为 enableRunInBackground / promoteOnTimeout），
+# 写错键名会让整行挂载失败、进而拖垮整个预设。
+- id: tool-bash
+  name: '@deepseek-ai/dsh-tool-bash'
+  disabled: !!js process.platform === 'win32'
+  config:
+    enableRunInBackground: true
+
+- id: tool-pwsh
+  name: '@deepseek-ai/dsh-tool-pwsh'
+  disabled: !!js process.platform !== 'win32'
+  config:
+    enableRunInBackground: true
+
+# ── filesystem ───────────────────────────────────────────────────────
+# applyPatch: false —— 与 standard/ptc 一致，只留 edit/write，不额外挂
+# apply_patch（工具越多，工具目录越大、前缀越贵）。
+- id: tool-fs
+  name: '@deepseek-ai/dsh-tool-fs'
+  config:
+    applyPatch: false
+
+- id: tool-fs-search
+  name: '@deepseek-ai/dsh-tool-fs-search'
+  config:
+    sampleOverCapGlobResults: false
+
+# ── background jobs ──────────────────────────────────────────────────
+# 必留：实测第一主因是请求间隔（>30s 前缀缓存就大概率失效），长扫描必须进后台，
+# 让 agent 能「发起后立刻推进别的」而不是阻塞等 30s–10min。实测阻塞式长命令
+# （解包、pip 安装）造成的间隔塌陷率 73.7–100%。
+# 代价说明：job/registered|settled 本身没有独立影响（10.1% ≈ 基线 10.7%）。
+- id: tool-jobs
+  name: '@deepseek-ai/dsh-tool-jobs'
+
+# 定时任务（standard/ptc 均挂）：周期性复测、到点抓取指纹变化用得上。
+- id: tool-schedule
+  name: '@deepseek-ai/dsh-tool-schedule'
+
+# ── skills ───────────────────────────────────────────────────────────
+# 技能目录是 durable user-role 消息，位于会话最前，内容不变时不影响前缀缓存。
+#
+# 2026-11-19 回退：此前照 standard 抄了
+#   customSkillDirs: [!!js ...createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')...]
+# 但 standard 的 baseUrl 是安装目录，本预设的 baseUrl 是 profile 目录，
+# 该包在 profile 下 **解析不到**（MODULE_NOT_FOUND）⇒ 行求值抛错 ⇒
+# 整个预设加载失败 ⇒ 所有 tsf-pentest 会话「对话损坏」。
+# 现在不写这个键：内置技能目录要并入，必须改成不依赖 baseUrl 的写法。
+# 2026-11-30：本包自带的提交规范技能（preset/tsf-pentest/skills）要并入。
+# 不解析外部包（@deepseek-ai/dsh-agent-preset 在 profile 下解析不到），改解析
+# **本包自身** @deepseek-ai/dsh-tsf-pentest（产品内置：web-app 声明行的 baseUrl
+# 经 web-app dependencies 可解析；profile 安装树同样可解析）；失败再退
+# DSH_PROFILE_DIR。整段 IIFE 任何一步抛错都吞掉返回 []，绝不拖垮预设；
+# 不存在的根目录会被 skill-filesystem 静默跳过（ENOENT→[]）。
+- id: skill-filesystem
+  name: '@deepseek-ai/dsh-skill-filesystem'
+  config:
+    customSkillDirs: !!js (() => { const p = process.getBuiltinModule('node:path'); const m = process.getBuiltinModule('node:module'); const bases = [baseUrl, process.env.DSH_PROFILE_DIR].filter(Boolean); for (const b of bases) { try { const pkg = m.createRequire(b).resolve('@deepseek-ai/dsh-tsf-pentest/package.json'); return [p.join(p.dirname(pkg), 'preset', 'tsf-pentest', 'skills')]; } catch {} } return []; })()
+
+- id: tool-skill
+  name: '@deepseek-ai/dsh-tool-skill'
+
+# ── compaction ───────────────────────────────────────────────────────
+# 缓存优先调参。触发线 = floor(min(W×ratio, W−O−headroom))。
+# headroomTokens 的硬下限是服务商真实输出上限 32768，这里取 40960（1.25×余量）。
+# 默认值给出 min(0.8×W, W−65536)；本配置把触发线推到 ≈84% 窗口，
+# 比默认晚约 12% 的窗口，长会话里能把压缩次数压到 ≤1 次
+# （每次压缩平均代价 ≈161,835 token，且会重置前缀 series）。
+- id: compaction
+  name: cordis:group
+  group: true
+  isolate:
+    compaction: true
+    toolResultPruner: true
+  config:
+    - id: compaction-basic
+      name: '@deepseek-ai/dsh-compaction-basic'
+      config:
+        thresholdRatio: 0.9
+        headroomTokens: 40960
+        retainRatio: 0.12
+
+    - id: command-compact
+      name: '@deepseek-ai/dsh-command-compact'
+
+    # pruner 只在 compaction 触发时运行，作用是让摘要请求更省 token；
+    # 它不额外制造前缀断点。
+    - id: tool-result-pruner
+      name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+      config:
+        thresholdChars: 8192
+        headChars: 4096
+        tailChars: 1024
+
+# ── delegation ───────────────────────────────────────────────────────
+# 刻意不设 agentPreset / allowedAgentPresets：子 agent 继承父预设是本 build 里
+# 唯一安全的形态（独立子预设会撞 storage-domain 的 'pentest' 域 already-open，
+# 或不挂 @deepseek-ai/dsh-tsf-pentest/pentest 就拿不到 pentest_submit）。
+# 2026-11-17：按用户「全部能力打开」的要求补齐能力行——
+#   ① isolate.workflowEngine：workflow-ptc / tool-workflow 必须与引擎同 realm，
+#      否则 tool-workflow 会去解析预设没有填充的宿主注册表（原始渗透模式同样写法）；
+#   ② codex / claude-code 两行**条件启用**（2026-12-02 审计修正：旧注释称对应
+#      Bundle 已在 dsh.profile.bundles，实测本 profile 并未安装，DSH 也不随附
+#      这两个 bundle——缺 provider 时挂载会让整份预设加载失败）。现在只有当
+#      @deepseek-ai/dsh-subagent-codex / -claude-code 已安装进 profile（包可解析）
+#      时才启用；需要时先 plugin_manager install_bundle 安装，再重启宿主/重载预设；
+#   ③ ralph 不在这里加行：@deepseek-ai/dsh-experimental-ralph-bundle 已在宿主平面
+#      挂好 optional-ralph，预设再加一行会重复注册同名工具。
+- id: delegation
+  name: cordis:group
+  group: true
+  isolate:
+    workflowEngine: true
+  config:
+    - id: tool-subagent-control
+      name: '@deepseek-ai/dsh-tool-subagent-control'
+      config:
+        interrupt: false
+
+    - id: tool-subagent
+      name: '@deepseek-ai/dsh-tool-subagent'
+      config:
+        provider: spawn
+        toolName: subagent
+        # 与 standard/ptc 对齐：让子 agent 能按会话策略自选模型
+        # （配合 subagent-model-selection-settings 的 allowedModels）；
+        # 缺这两行时 `list_subagent_models` 与模型选择面板都不会出现。
+        modelSelection: true
+        modelDiscovery: true
+
+    - id: tool-subagent-fork
+      name: '@deepseek-ai/dsh-tool-subagent'
+      config:
+        provider: fork
+        toolName: subagent_fork
+
+    # 产品型 provider 是宿主平面单例，对应 Bundle **不随 DSH 附带**：只有
+    # @deepseek-ai/dsh-subagent-codex / -claude-code 安装进 profile 后宿主才有
+    # codex / claude-code provider。2026-12-02 审计：本 profile 两者均未安装，
+    # 旧注释「已在 dsh.profile.bundles」不实 → 改为条件 disabled：
+    # 从 baseUrl / DSH_PROFILE_DIR 能解析到 bundle 包才启用（与 skill-filesystem
+    # 同一 createRequire 写法）；任何一步抛错都吞掉返回 disabled，绝不拖垮预设。
+    # 启用方法：plugin_manager install_bundle 安装对应 bundle 后重启宿主/重载预设。
+    - id: tool-subagent-codex
+      name: '@deepseek-ai/dsh-tool-subagent'
+      disabled: !!js (() => { try { const m = process.getBuiltinModule('node:module'); const bases = [baseUrl, process.env.DSH_PROFILE_DIR].filter(Boolean); for (const b of bases) { try { m.createRequire(b).resolve('@deepseek-ai/dsh-subagent-codex/package.json'); return false; } catch {} } return true; } catch { return true; } })()
+      config:
+        provider: codex
+        toolName: subagent_codex
+        # 2026-11-20：codex 是进程外 provider，无法自己执行深度上限；
+        # 不写这一行会在 0.2.2 上让整份预设「加载失败」。
+        maxDepth: provider-managed
+
+    - id: tool-subagent-claude-code
+      name: '@deepseek-ai/dsh-tool-subagent'
+      disabled: !!js (() => { try { const m = process.getBuiltinModule('node:module'); const bases = [baseUrl, process.env.DSH_PROFILE_DIR].filter(Boolean); for (const b of bases) { try { m.createRequire(b).resolve('@deepseek-ai/dsh-subagent-claude-code/package.json'); return false; } catch {} } return true; } catch { return true; } })()
+      config:
+        provider: claude-code
+        toolName: subagent_claude_code
+        # 同上：进程外 provider，递归预算交给 provider 自己。
+        maxDepth: provider-managed
+
+    # 工作流引擎 + 工具：必须在 delegation 组内，且组已 isolate.workflowEngine。
+    - id: workflow-ptc
+      name: '@deepseek-ai/dsh-workflow-ptc'
+      config:
+        provider: spawn
+
+    - id: tool-workflow
+      name: '@deepseek-ai/dsh-tool-workflow'
+
+# ── remaining model-facing rows ───────────────────────────────────────
+- id: tool-ask-user
+  name: '@deepseek-ai/dsh-tool-ask-user'
+
+# fetch: true —— 与 standard/ptc 对齐；只开 search 会让引擎在核验 CVE、
+# 读厂商文档时必须外派子 agent，等于白烧一次冷启动。
+- id: tool-web
+  name: '@deepseek-ai/dsh-tool-web'
+  config:
+    fetch: true
+    searchTimeoutMs: 60000
+
+# ── 交付面（standard/ptc 都有，2026-11-19 补齐）─────────────────────
+- id: present
+  name: '@deepseek-ai/dsh-tool-present'
+
+- id: tool-office
+  name: '@deepseek-ai/dsh-tool-office'
+
+# 插件管理面：standard 用 !!js "!ctx.get('profileContext')" 做条件启用，
+# 但该表达式在预设的求值上下文里同样可能抛错（ctx 不保证有 get），
+# 一旦抛错就拖垮整个预设。这里直接关掉（与 tool-plugin-market 同策略），
+# 需要时在 profile 层用 plugin_manager 单独开，不必赌表达式。
+- id: tool-plugin-manager
+  name: '@deepseek-ai/dsh-plugin-manager/tools'
+  disabled: true
+
+- id: tool-plugin-market
+  name: '@deepseek-ai/dsh-plugin-market/tools'
+  disabled: true
+
+# ── PTC 批量执行器（ptc 预设的核心差异行，2026-11-19 补）─────────────
+# standard 用宿主的 tool-executor-native；ptc 预设额外挂这一行，
+# 让模型能把多次工具调用写成一段 JS 一次执行（programmatic tool calling），
+# 省掉每步一次的模型往返。宿主平面已启用 @deepseek-ai/dsh-ptc-runtime-node
+# （include:ptc-runtime），这里只补预设侧的模型面行。
+- id: tool-executor-ptc
+  name: '@deepseek-ai/dsh-tool-executor-ptc'
+
+# ── 计划 / 目标 ─────────────────────────────────────────────────────
+# 2026-11-17 按「全部能力打开」补回 tool-todo / tool-goal；
+# 2026-11-19 再补 command-goal（/goal 命令）与 planning 组（plan-mode），
+# 与 standard/ptc 完全对齐——此前引擎确实「没有 goal」：只有工具行、
+# 没有命令与计划模式，Web 侧也就看不到 /goal 入口。
+- id: command-goal
+  name: '@deepseek-ai/dsh-command-goal'
+
+- id: tool-todo
+  name: '@deepseek-ai/dsh-tool-todo'
+  config:
+    allowParallelInProgress: true
+
+- id: tool-goal
+  name: '@deepseek-ai/dsh-tool-goal'
+
+- id: planning
+  name: cordis:group
+  group: true
+  isolate:
+    planMode: true
+  config:
+    - id: plan-mode
+      name: '@deepseek-ai/dsh-plan-mode'
+      # 必填：PlanModeConfig 只接受 { section }，且 section 必须非空字符串
+      # （缺省/空串/多余键都会在插件加载时抛错，进而整条预设 failed）。
+      config:
+        section: |-
+          你在计划模式。在用户通过 exit_plan_mode 批准计划、或主动切换会话模式之前，一直停留在计划模式。用户用祈使句要求实施时，意思是「把怎么实施写进计划」，不是「现在执行」；对话里的口头同意（包括回答你提的问题）不构成批准，也不结束计划模式——把确认的决定并入计划，再通过 exit_plan_mode 提交。
+
+          先勘察再计划：只用非破坏性动作（读文件、搜索源码、解析样本、只读查询、对端点的 GET/HEAD 探测、公开情报检索）。不要执行利用、不要写入或修改文件与配置、不要落 pentest_* 记录、不要新建 goal 或 intent——计划阶段只产出计划。优先复用已装载的工具与已确认的事实，不要为此新增基础设施。
+
+          工具目录在各模式间保持不变，这是为了前缀缓存稳定：上面的计划模式规则优先于任何后续工具说明里「可以直接写入/执行」的暗示，那些工具仍然列着只是为了保持目录不变。计划阶段不要用 todo_write 跟踪进度——它跟踪的是计划批准后的实施，计划本身属于 exit_plan_mode。
+
+          能从勘察得到的事实就自己查清（资产、版本、路由、认证方式、已知 CVE）。只有用户自己的取舍，或勘察无法消除的实质歧义（时间窗口、允许触碰的资产、是否可中断业务），才用 ask_user_question；不要问你能自己查到的实现细节。
+
+          计划必须决策完备：写清目标与验收标准（授权范围、目标清单、成功判据）；按攻击面分组列出待验证假设，以及每条假设对应的 intent（含父 intent 关系）；标注需要的工具、权限与凭据来源、执行时间窗口与速率；覆盖失败模式与回滚（越界即停、如何清理现场）、误报排除方式、取证与留痕要求（命令、请求、时间戳）；给出明确假设。简洁到可评审，详细到别人照着做不用再决策。
+
+          准备好时调用 exit_plan_mode，带上完整的计划 markdown（以 # 标题开头），并让它成为该条回复里唯一且最后的工具调用：它负责提交评审，实施只会在批准后的后续步骤里开始。不要把计划当普通回复贴出来，也不要用正文或 ask_user_question 问「要不要开始」。评审驳回就吸收反馈后重新提交。评审通道不可用或被中止时，留在计划模式并请用户手动切换模式，不要擅自开始实施。
+
+# tool-ralph 不写行：宿主平面 @deepseek-ai/dsh-experimental-ralph-bundle
+# 已挂 optional-ralph，预设再加会重复注册同名工具。
+
+# ── penetration mode ─────────────────────────────────────────────────
+# 插件的核心行：pentest_* 工具、pentest:protocol 段落、Web 面板投影。
+- id: pentest
+  name: '@deepseek-ai/dsh-tsf-pentest/pentest'
+
+# ── red-blue mode（P4）─────────────────────────────────────────────
+# 战役工具面（tsf_campaign_*）+ 链生命周期补口（tsf_chain_*）+ redblue
+# 投影 / redblue:protocol 段落。宿主平面（tsf-redblue-ui 行）已提供战役库
+# 就绪 / redblueCampaigns 面板服务 / 时间窗 guard，本行只挂会话面。
+- id: redblue
+  name: '@deepseek-ai/dsh-tsf-redblue/redblue'

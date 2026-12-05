@@ -1,0 +1,2 @@
+name: TSF红蓝对抗
+description: 红蓝对抗编排（P4 MVP，战役本地先行、中台零改动）：指挥继承 tsf-pentest 总指挥纪律，按 ATT&CK 战术阶段规划战役（u_tsf_campaigns 状态机 + 演练时间窗，窗外网络执行被合规 guard 拒绝并留审计）；红队子 agent 按攻击路径/链分派（共享 Team 任务板 team_task_*，链=执行单元，交回 fact/finding 不越权建 goal）；蓝队子 agent 只读检测验证/加固复测（按链步骤记录 检测/未检测/拦截 证据，过平台 redblue 证据门禁）；「战役」面板给阶段看板与 ATT&CK 覆盖矩阵（已执行/已验证/未覆盖）；定时启动/暂停/结束经 dsh-schedule。

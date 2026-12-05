@@ -40,6 +40,7 @@
     "presets/minimal.patch.yml",
     "presets/cordis.patch.yml",
     "presets/tsf-pentest.patch.yml",
+    "presets/tsf-redblue.patch.yml",
     "lib/public-url-*.js",
     "lib/types/**/*.d.ts",
     "lib/types/**/*.d.ts.map",
@@ -55,7 +56,8 @@
         "./presets/ptc.patch.yml",
         "./presets/minimal.patch.yml",
         "./presets/cordis.patch.yml",
-        "./presets/tsf-pentest.patch.yml"
+        "./presets/tsf-pentest.patch.yml",
+        "./presets/tsf-redblue.patch.yml"
       ]
     }
   },
@@ -200,6 +202,7 @@
     "@deepseek-ai/dsh-tool-workspace-dependencies": "workspace:*",
     "@deepseek-ai/dsh-tsf-pentest": "workspace:*",
     "@deepseek-ai/dsh-tsf-guard": "workspace:*",
+    "@deepseek-ai/dsh-tsf-redblue": "workspace:*",
     "@deepseek-ai/dsh-web-frontend": "workspace:*",
     "@deepseek-ai/dsh-workflow-ptc": "workspace:*",
     "@deepseek-ai/dsh-workspace": "workspace:*",
