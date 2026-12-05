@@ -1,0 +1,109 @@
+# TSF product build: Windows installer (NSIS, unsigned initial channel) from this repository.
+# Fork deviations relied on here: the lockfile is authoritative and installs use
+# --frozen-lockfile --trust-lockfile (registry metadata re-resolution is not needed);
+# xlsx is vendored under vendor-tarballs/ so no SheetJS CDN access is required.
+name: TSF Windows Package
+
+on:
+  push:
+    branches:
+      - tsf-client
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: tsf-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package TSF for Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 150
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.21.0
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --trust-lockfile
+
+      - name: Verify branch identity
+        shell: pwsh
+        run: |
+          Write-Host "Building $($env:GITHUB_SHA) on $($env:GITHUB_REF_NAME)"
+          node -e "const p=require('./package.json'); if(p.name!=='@deepseek-ai/dsh-root') throw new Error('unexpected root manifest'); console.log('root', p.name, p.version)"
+
+      - name: Write desktop release environment
+        shell: pwsh
+        run: |
+          # The release environment file is gitignored; CI materializes it per run.
+          # Placeholder origins keep the mandatory-update policy validation satisfied
+          # until the product's own feed and policy domains are provisioned.
+          $releaseId = -join ((1..32) | ForEach-Object { '{0:x}' -f (Get-Random -Maximum 16) })
+          $lines = @(
+            'DSH_DESKTOP_APP_ID=com.tsf.client'
+            'DSH_DESKTOP_AUTO_UPDATE_ENV=test'
+            'DOWNLOAD_TEST_ORIGIN=https://update.tsf.example'
+            "DOWNLOAD_TEST_RELEASE_ID=$releaseId"
+            'DSH_DESKTOP_MANDATORY_UPDATE_TEST_ORIGIN=https://update.tsf.example'
+            'DSH_DESKTOP_MANDATORY_UPDATE_PROD_ORIGIN=https://update.tsf.example'
+            'DSH_DESKTOP_MANDATORY_UPDATE_CONFIG=''{"allowedAuthOrigins":["https://update.tsf.example"]}'''
+            'DSH_DESKTOP_WINDOWS_SIGNATURE_CACHE_CONCURRENCY=4'
+            'DSH_DESKTOP_WINDOWS_COMPRESSION_LEVEL=3'
+          )
+          Set-Content -Path apps/desktop/.env.windows -Value $lines -Encoding utf8
+          Write-Host "wrote apps/desktop/.env.windows ($($lines.Count) lines)"
+          Get-Content apps/desktop/.env.windows | ForEach-Object { ($_ -split '=')[0] }
+
+      - name: Build and package TSF (unsigned)
+        shell: pwsh
+        run: |
+          pnpm --filter @deepseek-ai/dsh-desktop exec tsx scripts/package-target.ts win-x64 --unsigned
+
+      - name: List artifacts
+        if: always()
+        shell: pwsh
+        run: |
+          $root = 'apps/desktop/.desktop-build/targets/win-x64'
+          if (Test-Path $root) {
+            Get-ChildItem $root -Recurse -File -Include *.exe,*.blockmap,*.yml |
+              Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 240
+          } else {
+            Write-Host "no build output at $root"
+          }
+
+      - name: Upload installer
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tsf-windows-x64-unsigned-${{ github.run_number }}
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/*.exe
+            apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/*.blockmap
+            apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/*.yml
+
+      - name: Upload packaging evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tsf-packaging-evidence-${{ github.run_number }}
+          if-no-files-found: ignore
+          retention-days: 7
+          path: |
+            apps/desktop/.desktop-build/packaging-runs/**
