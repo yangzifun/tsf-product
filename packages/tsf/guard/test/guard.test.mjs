@@ -152,15 +152,23 @@ test('未连接 deny：无会话密钥 → 网络执行类 NO_CONNECTION', () =>
   assert.equal(denial?.info?.code, 'TSF_GUARD_NO_CONNECTION')
 })
 
-test('RoE 缺失拒绝：已连接但四要素不全 → ROE_MISSING', () => {
+test('RoE 缺失拒绝：已连接但四要素不全 → 网络执行类 ROE_MISSING', () => {
   setupState({ roe: false })
   const { ctx, captured } = mockCtx()
   apply(ctx, {})
   const denial = captured.guard(execOf('web_fetch', { url: 'https://a.target.example.com/x' }))
   assert.equal(denial?.info?.code, 'TSF_GUARD_ROE_MISSING')
-  // 平台提交类同样受 RoE 门禁。
-  const writeDenial = captured.guard(execOf('pentest_vulnhub_push_vuln', {}))
-  assert.equal(writeDenial?.info?.code, 'TSF_GUARD_ROE_MISSING')
+})
+
+test('平台提交类不硬拒（保留免登录本地工作流）：未连接 push_vuln 放行，仅留审计', () => {
+  setupState({ connected: false })
+  const { ctx, captured } = mockCtx()
+  apply(ctx, {})
+  // 提交类由 pentest 自身连接/全本地逻辑治理；guard 不硬拒（避免误杀本地副本+发件箱）。
+  assert.equal(captured.guard(execOf('pentest_vulnhub_push_vuln', {})), undefined)
+  assert.equal(captured.guard(execOf('pentest_vulnhub_sync', {})), undefined)
+  // 但网络执行类未连接仍拒。
+  assert.equal(captured.guard(execOf('web_fetch', { url: 'https://a.target.example.com/x' }))?.info?.code, 'TSF_GUARD_NO_CONNECTION')
 })
 
 test('范围未知拒绝：已连接已授权但无 targets 快照 → NO_SCOPE', () => {

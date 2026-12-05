@@ -19,9 +19,11 @@ TSF 产品级合规层（内置 host 行，MIT 随仓）。与 `@deepseek-ai/dsh
 绝不发网络请求。生效范围按 `exec.agent.session` 的 `tsf-*` 预设门控（其它会话放行）。
 
 网络执行类工具：`web_fetch` / `web_search` / `ego_*` 前缀 / `pwsh`·`bash` 含网络命令者 /
-pentest `verify` 发包（typert 通道，pentest 侧同源门禁）。平台提交类工具
-（`pentest_vulnhub_push_vuln`/`sync`/`push_chain`/`save_proof`/…）受 RoE + 连接门禁，
-不做 target 范围门禁（目标是中台而非被测系统）。
+pentest `verify` 发包（typert 通道，pentest 侧同源门禁）——受连接 + RoE + 目标范围门禁。
+只读本地工具与平台提交类工具（`pentest_vulnhub_push_vuln`/`sync`/`push_chain`/`save_proof`/…）
+**不硬拒**：提交类由 pentest 自身连接/全本地（免登录独立可用，只写副本+发件箱）逻辑治理，
+guard 只对其留审计（提交回执引用），避免误杀本地工作流；本地记录工具
+（`pentest_submit`/`add_finding`/`state`/`graph`）属只读本地，全程不拦。
 
 ## 配置（web-app host 行 `tsf-guard`）
 

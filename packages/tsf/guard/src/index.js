@@ -107,21 +107,23 @@ export function apply(ctx, config) {
   }
 
   /**
-   * 同步授权判定（guard 与 pre-execute 共用）。
+   * 同步授权判定（guard 与 pre-execute 共用）。**只门禁网络执行类工具**
+   * （web_fetch、web_search、ego_ 前缀、pwsh 与 bash 网络命令）：连接 + RoE + 目标范围。
+   * 只读本地工具与平台提交类工具（push_vuln、sync、save_proof 等）不在此硬拒——
+   * 提交类由 pentest 自身连接/全本地（免登录独立可用，只写副本+发件箱）逻辑治理，
+   * guard 只对其留审计（提交回执引用），避免误杀本地工作流。verify 发包越界由
+   * pentest typert 侧同源门禁拒绝（非工具通道）。
    * @returns {{reason:string, code:string, hosts?:string[]}|null} null=放行
    */
   function evaluate(exec, context) {
-    const kind = classifyTool(exec.name, exec.arguments)
-    if (kind === 'local') return null
+    if (classifyTool(exec.name, exec.arguments) !== 'network') return null
     if (!context.connected) {
-      if (kind === 'network' && !denyUnconnected) return null
+      if (!denyUnconnected) return null
       return { reason: '未连接安全中台或本会话未绑定项目：未授权不测试。先 pentest_vulnhub_connect（带 projectId 与 RoE 授权要素 authorizer/scope/timeWindow/contact）完成连接授权。', code: 'TSF_GUARD_NO_CONNECTION' }
     }
     if (!context.roeComplete) {
-      return { reason: 'RoE 授权要素不全（authorizer/scope/timeWindow/contact 四项必填）：执行类工具已拒绝。请用 pentest_vulnhub_connect 带授权要素重连，或在连接设置补全 RoE 后重试。', code: 'TSF_GUARD_ROE_MISSING' }
+      return { reason: 'RoE 授权要素不全（authorizer/scope/timeWindow/contact 四项必填）：网络执行类工具已拒绝。请用 pentest_vulnhub_connect 带授权要素重连，或在连接设置补全 RoE 后重试。', code: 'TSF_GUARD_ROE_MISSING' }
     }
-    if (kind === 'write') return null
-    // network：范围门禁。
     if (!context.hasTargets) {
       return { reason: '授权范围未知：先 pentest_vulnhub_targets 拉取项目目标（domains/ipRanges）确认被测系统清单后再执行网络操作。', code: 'TSF_GUARD_NO_SCOPE' }
     }
@@ -170,7 +172,8 @@ export function apply(ctx, config) {
   // ── 同步单调 guard（与顺序无关的拒绝；只读本地工具不拦）─────────────────────
   const disposeGuard = ctx.tools.guard((exec) => {
     if (!isTsf(exec)) return undefined
-    if (classifyTool(exec.name, exec.arguments) === 'local') return undefined
+    // 只门禁网络执行类；只读本地与平台提交类直接放行（提交类留审计于 tools/result）。
+    if (classifyTool(exec.name, exec.arguments) !== 'network') return undefined
     const sessionId = sessionOf(exec)
     const context = guardSessionContext(sessionId)
     const verdict = evaluate(exec, context)
