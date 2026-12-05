@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   package:
@@ -125,3 +125,22 @@ jobs:
           retention-days: 7
           path: |
             apps/desktop/.desktop-build/packaging-runs/**
+
+      - name: Publish unsigned release
+        if: success()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # The installer becomes a downloadable release asset so the build result is
+          # reachable without pulling a 300 MB workflow artifact.
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = "v$version-ci.${{ github.run_number }}"
+          $dir = 'apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts'
+          $files = @(Get-ChildItem -Path $dir -File | Where-Object { $_.Extension -in '.exe', '.blockmap' })
+          if ($files.Count -eq 0) { throw "no installer artifacts under $dir" }
+          $files | ForEach-Object { Write-Host ("release asset: {0} ({1:N1} MB)" -f $_.Name, ($_.Length / 1MB)) }
+          gh release create $tag @($files.FullName) `
+            --title "TSF $version unsigned build #${{ github.run_number }}" `
+            --notes "Automated unsigned Windows x64 build of commit ${{ github.sha }}. Signing, feed origin and the product domains are still placeholders for this internal channel." `
+            --prerelease
