@@ -1,0 +1,49 @@
+{
+  "name": "@deepseek-ai/dsh-tsf-guard",
+  "description": "TSF 产品级合规层（内置 host 行）：RoE 授权必填 + 网络执行类工具范围门禁（ctx.tools.guard 同步拒绝）+ 越界申诉放行（tools/pre-execute 审批+审计）+ 只增 JSONL 审计（tsf-guard v1，0600）+ 审计导出工具。合规数据经 @deepseek-ai/dsh-tsf-pentest/guard-state 同源读取。",
+  "version": "0.2.2-rc.5",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/deepseek-ai/deepseek-harness.git",
+    "directory": "packages/tsf/guard"
+  },
+  "license": "MIT",
+  "type": "module",
+  "main": "./lib/index.js",
+  "engines": {
+    "dsh": ">=0.2.0-rc.1 <0.3.0-0",
+    "node": ">=22.5.0"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/**/*.js",
+    "src/**",
+    "scripts/**/*.mjs",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "engines": {
+      "dsh": ">=0.2.0-rc.1 <0.3.0-0"
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build-host.mjs",
+    "build:host": "node scripts/build-host.mjs",
+    "test": "node --no-warnings test/guard.test.mjs && node --no-warnings test/audit.test.mjs && node --no-warnings test/preset-link.test.mjs"
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-tsf-pentest": "workspace:*",
+    "@deepseek-ai/dsh-tools": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "zod": "^4.0.0"
+  }
+}
