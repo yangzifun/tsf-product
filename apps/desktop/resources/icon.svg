@@ -1,65 +1,29 @@
-<svg width="1104" height="1104" viewBox="0 0 1104 1104" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g filter="url(#filter0_d_1637_371)">
-<rect width="1024" height="1024" transform="translate(40 32)" fill="#FBFBFB"/>
-<rect width="1024" height="1024" transform="translate(40 32)" fill="url(#paint0_linear_1637_371)" fill-opacity="0.4"/>
-<rect width="1024" height="1024" transform="translate(40 32)" fill="url(#paint1_linear_1637_371)" fill-opacity="0.8"/>
-<g filter="url(#filter1_ddi_1637_371)">
-<path d="M272 184H832V644C832 760 700 880 552 984C404 880 272 760 272 644Z" fill="url(#paint_tsf_shield)"/>
-<g stroke="#E0FFFF" stroke-width="14" stroke-linejoin="round" stroke-linecap="round" opacity="0.92">
-<path d="M552 360L440 480H664ZM440 480L490 620M664 480L614 620M490 620H614M490 620L552 760M614 620L552 760"/>
-</g>
-<g fill="#0B1220" stroke="#E0FFFF" stroke-width="12">
-<circle cx="552" cy="360" r="30"/><circle cx="440" cy="480" r="26"/><circle cx="664" cy="480" r="26"/>
-<circle cx="490" cy="620" r="26"/><circle cx="614" cy="620" r="26"/><circle cx="552" cy="760" r="30"/>
-</g>
-</g>
-</g>
-<defs>
-<filter id="filter0_d_1637_371" x="-8" y="-16" width="1120" height="1120" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-<feFlood flood-opacity="0" result="BackgroundImageFix"/>
-<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
-<feOffset dy="8"/>
-<feGaussianBlur stdDeviation="20"/>
-<feComposite in2="hardAlpha" operator="out"/>
-<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.05 0"/>
-<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_1637_371"/>
-<feBlend mode="normal" in="BackgroundImageFix" in2="effect1_dropShadow_1637_371" result="BackgroundImageFix"/>
-<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
-</filter>
-<filter id="filter1_ddi_1637_371" x="180" y="120" width="744" height="940" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-<feFlood flood-opacity="0" result="BackgroundImageFix"/>
-<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
-<feOffset dy="4"/>
-<feGaussianBlur stdDeviation="20"/>
-<feComposite in2="hardAlpha" operator="out"/>
-<feColorMatrix type="matrix" values="0 0 0 0 0.176471 0 0 0 0 0.192157 0 0 0 0 0.231373 0 0 0 0.08 0"/>
-<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_1637_371"/>
-<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
-<feOffset dy="8"/>
-<feGaussianBlur stdDeviation="8"/>
-<feComposite in2="hardAlpha" operator="out"/>
-<feColorMatrix type="matrix" values="0 0 0 0 0.172549 0 0 0 0 0.188235 0 0 0 0 0.223529 0 0 0 0.04 0"/>
-<feBlend mode="normal" in2="effect1_dropShadow_1637_371" result="effect2_dropShadow_1637_371"/>
-<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
-<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
-<feOffset dx="-16" dy="-20"/>
-<feGaussianBlur stdDeviation="30"/>
-<feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1"/>
-<feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.15 0"/>
-<feBlend mode="normal" in2="shape" result="effect3_innerShadow_1637_371"/>
-<feBlend mode="normal" in="effect3_innerShadow_1637_371" in2="effect2_dropShadow_1637_371" result="effect3_innerShadow_1637_371"/>
-</filter>
-<linearGradient id="paint0_linear_1637_371" x1="973.58" y1="1.59609e-05" x2="378.123" y2="917.86" gradientUnits="userSpaceOnUse">
-<stop offset="0.141617" stop-color="#D4DBE9"/>
-<stop offset="0.485965" stop-color="#FBFBFB"/>
-</linearGradient>
-<linearGradient id="paint1_linear_1637_371" x1="603.371" y1="445.063" x2="239.356" y2="1111.41" gradientUnits="userSpaceOnUse">
-<stop offset="0.363044" stop-color="#FBFBFB"/>
-<stop offset="0.83031" stop-color="#E1E6EE"/>
-</linearGradient>
-<linearGradient id="paint_tsf_shield" x1="552" y1="184" x2="552" y2="984" gradientUnits="userSpaceOnUse">
-<stop offset="0" stop-color="#0D9488"/>
-<stop offset="1" stop-color="#0F766E"/>
-</linearGradient>
-</defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="tsf-shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d9488"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="#0b1220"/>
+  <rect x="6" y="6" width="1012" height="1012" rx="224" fill="none" stroke="#22d3ee" stroke-opacity="0.24" stroke-width="8"/>
+  <!-- tray-glyph wraps the mark so the tray renderer can enlarge it around the title center. -->
+  <g id="tray-glyph">
+    <path d="M242 200h540v360c0 196-146 292-270 356-124-64-270-160-270-356z"
+          fill="url(#tsf-shield)" stroke="#e0ffff" stroke-width="14" stroke-linejoin="round"/>
+    <g stroke="#f0fdff" stroke-width="12" stroke-opacity="0.9" fill="none">
+      <path d="M512 330 392 470 632 470Z"/>
+      <path d="M392 470 452 620 572 620 632 470"/>
+      <path d="M452 620 512 760 572 620"/>
+      <path d="M512 330 512 470"/>
+    </g>
+    <g fill="#0b1220" stroke="#f0fdff" stroke-width="10">
+      <circle cx="512" cy="330" r="30"/>
+      <circle cx="392" cy="470" r="22"/>
+      <circle cx="632" cy="470" r="22"/>
+      <circle cx="452" cy="620" r="22"/>
+      <circle cx="572" cy="620" r="22"/>
+      <circle cx="512" cy="760" r="30"/>
+    </g>
+  </g>
 </svg>

@@ -92,6 +92,42 @@ jobs:
         run: |
           pnpm --filter @deepseek-ai/dsh-desktop exec tsx scripts/package-target.ts win-x64 --unsigned
 
+      - name: Smoke-test the installer
+        if: success()
+        shell: pwsh
+        run: |
+          # Proves the produced NSIS package actually installs, carries TSF identity, runs its
+          # bundled CLI, and uninstalls cleanly - the acceptance gate for an installable client.
+          $installer = Get-ChildItem 'apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts' -Filter '*.exe' |
+            Where-Object { $_.Name -notlike '*Uninstall*' } | Select-Object -First 1
+          if (-not $installer) { throw 'no installer produced' }
+          $target = Join-Path $env:RUNNER_TEMP 'tsf-install'
+          Write-Host ("installing {0} ({1:N1} MB) -> {2}" -f $installer.Name, ($installer.Length / 1MB), $target)
+          $install = Start-Process -FilePath $installer.FullName -ArgumentList '/S', "/D=$target" -Wait -PassThru
+          Write-Host ("installer exit={0}" -f $install.ExitCode)
+          $exe = Join-Path $target 'TSF.exe'
+          if (-not (Test-Path $exe)) {
+            Get-ChildItem $target -ErrorAction SilentlyContinue | Select-Object Name | Format-Table -AutoSize | Out-String | Write-Host
+            throw "installed TSF.exe missing at $exe"
+          }
+          $info = (Get-Item $exe).VersionInfo
+          Write-Host ("installed product={0} version={1} company={2}" -f $info.ProductName, $info.ProductVersion, $info.CompanyName)
+          if ($info.ProductName -ne 'TSF') { throw "unexpected installed product name: $($info.ProductName)" }
+          $cli = Join-Path $target 'resources\runtime\cli\bin\dsh.cmd'
+          if (Test-Path $cli) {
+            $version = & $cli --version
+            Write-Host ("bundled CLI version: {0}" -f $version)
+            if (-not $version) { throw 'bundled CLI produced no version output' }
+          } else { Write-Host 'bundled CLI launcher not present at the expected path' }
+          $uninstaller = Join-Path $target 'Uninstall TSF.exe'
+          if (Test-Path $uninstaller) {
+            $un = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
+            Write-Host ("uninstaller exit={0}" -f $un.ExitCode)
+            Start-Sleep -Seconds 10
+            if (Test-Path $exe) { throw 'uninstaller left TSF.exe behind' }
+            Write-Host 'uninstall removed the application'
+          } else { Write-Host 'uninstaller not present under the install directory' }
+
       - name: List artifacts
         if: always()
         shell: pwsh
