@@ -119,6 +119,23 @@ jobs:
             Write-Host ("bundled CLI version: {0}" -f $version)
             if (-not $version) { throw 'bundled CLI produced no version output' }
           } else { Write-Host 'bundled CLI launcher not present at the expected path' }
+
+      - name: Verify the packaged TSF capability
+        if: success()
+        shell: pwsh
+        run: |
+          # The dsh runtime lives inside resources/app.asar, so the assertions read the archive:
+          # the product packages, the product presets and the runtime manifest must all be shipped.
+          # Runs before the uninstall step because it inspects the installed tree.
+          $target = Join-Path $env:RUNNER_TEMP 'tsf-install'
+          node scripts/verify-shipped-tsf.mjs $target
+
+      - name: Uninstall the smoke-test installation
+        if: success()
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'tsf-install'
+          $exe = Join-Path $target 'TSF.exe'
           $uninstaller = Join-Path $target 'Uninstall TSF.exe'
           if (Test-Path $uninstaller) {
             $un = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
