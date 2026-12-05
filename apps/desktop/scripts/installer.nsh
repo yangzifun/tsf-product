@@ -115,7 +115,7 @@ ManifestDPIAware true
     StrCpy $0 1
   ${EndIf}
   System::Store /NOUNLOAD "S"
-  System::Call /NOUNLOAD 'user32::SetPropW(p $HWNDPARENT, w "HarnessInstaller.Stage", p ${Stage})'
+  System::Call /NOUNLOAD 'user32::SetPropW(p $HWNDPARENT, w "TSFInstaller.Stage", p ${Stage})'
   System::Store "L"
   ${If} $0 == 1
     SetErrors

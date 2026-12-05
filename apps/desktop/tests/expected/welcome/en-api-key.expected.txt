@@ -1,7 +1,7 @@
-DeepSeek Harness
-DeepSeek Harness
+TSF
+TSF
 Add an API key to get started
-Configure official DeepSeek models to start using Harness
+Configure a model endpoint to start using TSF
 Enter API key [password]
 Save and continue [disabled]
 Set up later

@@ -1,11 +1,11 @@
 {
   "name": "@deepseek-ai/dsh-desktop",
-  "description": "Electron desktop shell for a bundled dsh runtime and external plugins",
+  "description": "TSF security client desktop shell for a bundled dsh runtime and external plugins",
   "version": "0.2.2-rc.5",
   "private": true,
   "license": "MIT",
   "author": {
-    "name": "Hangzhou DeepSeek Artificial Intelligence Co., Ltd."
+    "name": "TSF"
   },
   "type": "module",
   "main": "lib/main.js",
