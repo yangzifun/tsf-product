@@ -177,6 +177,13 @@ async function bootWeb(
     { id: 'preset-minimal', disabled: false },
     { id: 'preset-cordis', disabled: false },
     { id: 'preset-tsf-pentest', disabled: true },
+    // The product engine's host row (tsf-pentest-ui) owns process-level side
+    // effects outside this fixture: it initializes the SQLite store and starts
+    // the platform poller against the real product state directory (%APPDATA%/
+    // TSF). The pre-P2 web tuple is installation-owned, so a `web` profile
+    // boot here normalizes to the template that carries the engine bundle;
+    // park its host row like the other side-effect rows above.
+    { id: 'tsf-pentest-ui', disabled: true },
     ...extra,
   ]
   const home = profileHome
