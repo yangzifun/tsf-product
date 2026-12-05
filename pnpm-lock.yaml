@@ -537,6 +537,9 @@ importers:
       '@deepseek-ai/dsh-tool-workspace-dependencies':
         specifier: workspace:*
         version: link:../../packages/skill/tool-workspace-dependencies
+      '@deepseek-ai/dsh-tsf-guard':
+        specifier: workspace:*
+        version: link:../../packages/tsf/guard
       '@deepseek-ai/dsh-tsf-pentest':
         specifier: workspace:*
         version: link:../../packages/tsf/pentest
@@ -3340,6 +3343,9 @@ importers:
       '@deepseek-ai/dsh-tool-workspace-dependencies':
         specifier: workspace:*
         version: link:../../skill/tool-workspace-dependencies
+      '@deepseek-ai/dsh-tsf-guard':
+        specifier: workspace:*
+        version: link:../../tsf/guard
       '@deepseek-ai/dsh-tsf-pentest':
         specifier: workspace:*
         version: link:../../tsf/pentest
@@ -17874,6 +17880,22 @@ importers:
       '@deepseek-ai/dsh-user-questions':
         specifier: workspace:*
         version: link:../../interaction/user-questions
+
+  packages/tsf/guard:
+    dependencies:
+      '@deepseek-ai/dsh-tsf-pentest':
+        specifier: workspace:*
+        version: link:../pentest
+      '@deepseek-ai/dsh-tools':
+        specifier: workspace:*
+        version: link:../../core/tools
+    devDependencies:
+      esbuild:
+        specifier: 0.25.12
+        version: 0.25.12
+      zod:
+        specifier: ^4.0.0
+        version: 4.6.6
 
   packages/tsf/pentest:
     devDependencies:

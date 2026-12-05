@@ -23,6 +23,12 @@ async function main(): Promise<void> {
   const projectDir = process.argv[3] as string
   // Set before the launch-environment snapshot and profile evaluation; empty means the payload sits beside the runtime directory.
   process.env.DSH_PRIMARY_RUNTIME = process.argv[4] || join(runtimeDir, '..', 'runtime', 'primary-runtime')
+  // TSF product (P3): telemetry opt-out is enforced at the desktop host launch env.
+  // Any non-empty DSH_TELEMETRY_DISABLED opts the process out — profile-boot turns it
+  // into a disable patch for the base session-telemetry-otel row (the base row itself
+  // stays upstream-unchanged). Set before loadLayeredEnv/runProfile so the snapshot and
+  // row evaluation both see it.
+  process.env.DSH_TELEMETRY_DISABLED = '1'
   const installAnchor = join(runtimeDir, 'node_modules', '@deepseek-ai', 'dsh', 'package.json')
   const profile = loadProfileDirectory('dsh', projectDir, installAnchor)
   reportSkippedBundles('dsh', profile)

@@ -29,6 +29,35 @@
     path: ':memory:'
     openAt: never
 
+# ── TSF product compliance bundle (P3) ──────────────────────────────────────
+# Sandbox default workspace-write + the product evidence/state directory as an
+# extra writable root (file tools may write evidence there; Windows process
+# confinement ignores extra roots, harness file tools honor them). Restates every
+# key the base sandbox-policy row owns because a patch replaces the whole config.
+- id: sandbox-policy
+  config:
+    mode: !!js process.env.DSH_PERMISSION_MODE ?? 'workspace-write'
+    workspaceRoot: !!js process.cwd()
+    additionalWritableRoots: !!js "(() => { const os = process.getBuiltinModule('node:os'); const p = process.getBuiltinModule('node:path'); const env = process.env; const override = typeof env.TSF_HOME === 'string' ? env.TSF_HOME.trim() : ''; if (override !== '') return [p.resolve(override)]; const appData = typeof env.APPDATA === 'string' ? env.APPDATA.trim() : ''; return [appData !== '' ? p.join(appData, 'TSF') : p.join(os.homedir(), '.tsf')]; })()"
+
+# Product pins the workspace-write permission preset (sandbox workspace-write +
+# approval ask) as the new-session default. Exploitation/persistence/lateral/
+# destructive command patterns default to ask through the tsf-guard pre-execute
+# approval tier (the permission/approval knobs themselves stay workspace-write+ask).
+- id: permission
+  config:
+    defaultPreset: workspace-write
+    presets:
+      read-only:
+        sandbox: read-only
+        approval: ask
+      workspace-write:
+        sandbox: workspace-write
+        approval: ask
+      danger-full-access:
+        sandbox: danger-full-access
+        approval: never
+
 # ── web-only host rows, the transport layer, and the browser roster ─────────
 
 # `dsh.client` rows are the browser roster the modules node half scans into
@@ -54,6 +83,20 @@
       config:
         enabled: true
         appVersion: !!js process.env.DSH_CLIENT_VERSION
+
+    # TSF product compliance layer (P3): RoE authorization + network-execution
+    # scope guard (synchronous ctx.tools.guard) + out-of-scope appeal and
+    # dangerous-command approval (tools/pre-execute) + append-only JSONL audit
+    # (tsf-guard v1, 0600) + tsf_guard_audit_export. Compliance data is read
+    # same-source from @deepseek-ai/dsh-tsf-pentest/guard-state; enforcement is
+    # gated to tsf-* preset sessions. Host-plane row (not a preset roster entry).
+    - id: tsf-guard
+      name: '@deepseek-ai/dsh-tsf-guard'
+      config:
+        whitelist: []
+        appeal: true
+        denyUnconnected: true
+        askDangerous: true
 
     # Host-owned authorization sampled at Agent creation. The Plugins page
     # edits this settings namespace independently of the selected preset.
