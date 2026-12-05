@@ -15,7 +15,9 @@ export const PROFILE_TEMPLATES: Record<string, ProfileTemplate> = {
     // TSF product: the pentest engine is a built-in bundle layer over the web
     // composition (P2). Its preset declaration lives in the web-app roster
     // (presets/tsf-pentest.patch.yml, order 1, registry default tsf-pentest).
-    bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepseek-ai/dsh-tsf-pentest'],
+    // P4: the red-blue layer stacks over it (presets/tsf-redblue.patch.yml,
+    // order 2; campaigns local-first, zero platform changes).
+    bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepseek-ai/dsh-tsf-pentest', '@deepseek-ai/dsh-tsf-redblue'],
   },
   headless: {
     bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-headless'],
@@ -34,9 +36,11 @@ export const PROFILE_TEMPLATES: Record<string, ProfileTemplate> = {
  */
 export const INSTALLATION_OWNED_PROFILE_TUPLES: Readonly<Record<string, readonly string[]>> = {
   headless: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepseek-ai/dsh-headless'],
-  // TSF product (P2): profiles shipped before the pentest engine became built-in
-  // carry exactly this tuple; app-boot upgrades them to the current web template.
-  web: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'],
+  // TSF product (P4): profiles shipped by P2/P3 carry exactly the pentest tuple;
+  // app-boot upgrades them to the current web template (stacking the red-blue
+  // layer). The pre-P2 tuple was already normalized by the P2 boot and is no
+  // longer a shipped state of this product fork.
+  web: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepseek-ai/dsh-tsf-pentest'],
 }
 
 /** Bundles an earlier release shipped and the installation no longer carries; app-boot removes them from profiles. */

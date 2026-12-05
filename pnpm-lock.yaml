@@ -543,6 +543,9 @@ importers:
       '@deepseek-ai/dsh-tsf-pentest':
         specifier: workspace:*
         version: link:../../packages/tsf/pentest
+      '@deepseek-ai/dsh-tsf-redblue':
+        specifier: workspace:*
+        version: link:../../packages/tsf/redblue
       '@deepseek-ai/dsh-web-app':
         specifier: workspace:*
         version: link:../../packages/bundle/web-app
@@ -3349,6 +3352,9 @@ importers:
       '@deepseek-ai/dsh-tsf-pentest':
         specifier: workspace:*
         version: link:../../tsf/pentest
+      '@deepseek-ai/dsh-tsf-redblue':
+        specifier: workspace:*
+        version: link:../../tsf/redblue
       '@deepseek-ai/dsh-web-frontend':
         specifier: workspace:*
         version: link:../../../apps/web
@@ -17918,6 +17924,25 @@ importers:
         specifier: ^4.0.0
         version: 4.6.6
 
+  packages/tsf/redblue:
+    dependencies:
+      '@deepseek-ai/dsh-tsf-pentest':
+        specifier: workspace:*
+        version: link:../pentest
+      '@deepseek-ai/dsh-tools':
+        specifier: workspace:*
+        version: link:../../core/tools
+    devDependencies:
+      esbuild:
+        specifier: 0.25.12
+        version: 0.25.12
+      js-yaml:
+        specifier: ^4.3.2
+        version: 4.3.2
+      zod:
+        specifier: ^4.0.0
+        version: 4.6.6
+
   packages/typert/generator:
     dependencies:
       '@jridgewell/gen-mapping':
@@ -19010,6 +19035,9 @@ importers:
       '@deepseek-ai/dsh-tsf-pentest':
         specifier: workspace:*
         version: link:../../packages/tsf/pentest
+      '@deepseek-ai/dsh-tsf-redblue':
+        specifier: workspace:*
+        version: link:../../packages/tsf/redblue
       '@deepseek-ai/dsh-typert-protocol':
         specifier: workspace:*
         version: link:../../packages/typert/protocol

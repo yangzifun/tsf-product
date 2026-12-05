@@ -394,20 +394,22 @@ describe('loadProfile', () => {
     ])
   })
 
-  it('upgrades the pre-P2 web tuple to the built-in pentest template', () => {
-    // TSF product (P2): profiles shipped before the engine became built-in carry
-    // exactly base + web-app; app-boot normalizes them to the current web template.
+  it('upgrades the pre-P4 web tuple to the built-in pentest + red-blue template', () => {
+    // TSF product (P4): profiles shipped by P2/P3 carry exactly base + web-app +
+    // pentest; app-boot normalizes them to the current web template (stacking the
+    // red-blue layer). The pre-P2 tuple was already normalized by the P2 boot.
     const anchor = stageInstallation({
       '@deepseek-ai/dsh-base': { patch: '[]\n' },
       '@deepseek-ai/dsh-web-app': { patch: '[]\n' },
       '@deepseek-ai/dsh-tsf-pentest': { patch: '[]\n' },
+      '@deepseek-ai/dsh-tsf-redblue': { patch: '[]\n' },
     })
     const home = tmp()
     const stock = resolveProfileDir('web', home)
-    initProfile(stock, ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'])
+    initProfile(stock, ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepseek-ai/dsh-tsf-pentest'])
     loadProfile('t', 'web', anchor, home)
     expect(readProfileManifest('t', stock).dsh?.profile?.bundles).toEqual([
-      '@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepseek-ai/dsh-tsf-pentest',
+      '@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepseek-ai/dsh-tsf-pentest', '@deepseek-ai/dsh-tsf-redblue',
     ])
   })
 
