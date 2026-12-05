@@ -52,3 +52,7 @@ native/system/test/bin/
 
 # Generated company-signed CUA release record.
 /packages/experimental/cua-macos/cua-helper.json
+
+# TSF fork: the pinned SheetJS tarball is fetched and integrity-checked by CI instead of
+# being committed, so each product commit stays pushable on a slow link.
+vendor-tarballs/*.tgz

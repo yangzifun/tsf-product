@@ -38,6 +38,24 @@ jobs:
           node-version: 24.21.0
           cache: pnpm
 
+      - name: Fetch pinned vendored tarball
+        shell: pwsh
+        run: |
+          # The 2.4 MB SheetJS tarball stays out of git so commits remain pushable on slow links;
+          # it is fetched here and verified against the lockfile integrity (sha512) before install.
+          $expected = 'oLDq3jw7AcLqKWH2AhCpVTZl8mf6X2YReP+Neh0SJUzV/BdZYjth94tG5toiMB1PPrYtxOCfaoUCkvtuH+3AJA=='
+          New-Item -ItemType Directory -Force -Path vendor-tarballs | Out-Null
+          $dest = 'vendor-tarballs/xlsx-0.20.3.tgz'
+          if (-not (Test-Path $dest)) {
+            curl.exe -sSL --retry 4 --retry-delay 3 --max-time 300 -o $dest 'https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz'
+            if ($LASTEXITCODE -ne 0) { throw 'vendored xlsx tarball download failed' }
+          }
+          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $dest).Path)
+          $hasher = [System.Security.Cryptography.SHA512]::Create()
+          $actual = [System.Convert]::ToBase64String($hasher.ComputeHash($bytes))
+          Write-Host ("xlsx size={0} sha512-{1}" -f $bytes.Length, $actual)
+          if ($actual -ne $expected) { throw 'vendored xlsx tarball integrity mismatch' }
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --trust-lockfile
 
