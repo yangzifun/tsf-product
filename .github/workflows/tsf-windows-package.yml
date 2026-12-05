@@ -65,6 +65,14 @@ jobs:
           Write-Host "Building $($env:GITHUB_SHA) on $($env:GITHUB_REF_NAME)"
           node -e "const p=require('./package.json'); if(p.name!=='@deepseek-ai/dsh-root') throw new Error('unexpected root manifest'); console.log('root', p.name, p.version)"
 
+      - name: Build repository artifacts
+        shell: pwsh
+        run: |
+          # The TSF suites import workspace packages through their built lib/ (gitignored),
+          # so the repository artifacts must exist before the package tests run.
+          pnpm run build:artifacts
+          if ($LASTEXITCODE -ne 0) { throw 'repository artifact build failed' }
+
       - name: Build and test the TSF packages
         shell: pwsh
         run: |
