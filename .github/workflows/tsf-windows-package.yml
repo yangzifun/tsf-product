@@ -128,6 +128,41 @@ jobs:
             Write-Host 'uninstall removed the application'
           } else { Write-Host 'uninstaller not present under the install directory' }
 
+      - name: Verify the packaged TSF capability
+        if: success()
+        shell: pwsh
+        run: |
+          # Shipping the product means the installed tree really carries the TSF engine,
+          # the product presets and the compliance layer - assert that instead of trusting the build log.
+          $target = Join-Path $env:RUNNER_TEMP 'tsf-install'
+          $dsh = Join-Path $target 'resources\app.asar.unpacked\dsh'
+          if (-not (Test-Path $dsh)) { $dsh = Join-Path $target 'resources\runtime' }
+          Write-Host "inspecting $dsh"
+          $hits = Get-ChildItem -Path $dsh -Recurse -Directory -Filter '@deepseek-ai' -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+          $modules = Get-ChildItem -Path $target -Recurse -Directory -Filter 'dsh-tsf-pentest' -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+          if (-not $modules) { throw 'shipped tree is missing the tsf-pentest package' }
+          Write-Host ("tsf-pentest package: " + $modules.FullName)
+          foreach ($name in 'dsh-tsf-guard', 'dsh-tsf-redblue', 'dsh-client-ui-brand-tsf') {
+            $pkg = Get-ChildItem -Path $target -Recurse -Directory -Filter $name -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $pkg) { throw "shipped tree is missing $name" }
+            Write-Host ("found {0}: {1}" -f $name, $pkg.FullName)
+          }
+          $presetFiles = Get-ChildItem -Path $target -Recurse -File -Filter 'tsf-*.patch.yml' -ErrorAction SilentlyContinue
+          if (-not $presetFiles) { throw 'no TSF product preset shipped' }
+          $presetFiles | ForEach-Object { Write-Host ("preset: " + $_.FullName) }
+          $webApp = Get-ChildItem -Path $target -Recurse -Directory -Filter 'dsh-web-app' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($webApp) {
+            $patch = Join-Path $webApp.FullName 'cordis.patch.yml'
+            if (Test-Path $patch) {
+              $default = Select-String -Path $patch -Pattern 'default:\s*tsf-pentest' -Quiet
+              if (-not $default) { throw 'agent-preset default is not tsf-pentest in the shipped web-app patch' }
+              $telemetryDisabled = (Select-String -Path $patch -Pattern 'desktop-product-telemetry' -Quiet)
+              Write-Host ("registry default=tsf-pentest, telemetry row present=" + [bool]$telemetryDisabled)
+            }
+          } else { Write-Host 'web-app package not located by name; preset assertions above still apply' }
+
       - name: List artifacts
         if: always()
         shell: pwsh
