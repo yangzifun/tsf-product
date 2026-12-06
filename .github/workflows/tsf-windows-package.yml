@@ -235,7 +235,6 @@ jobs:
 
       - name: Verify the shipped updater path end to end
         if: success()
-        continue-on-error: true
         shell: pwsh
         timeout-minutes: 10
         run: |
