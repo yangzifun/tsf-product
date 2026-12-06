@@ -73,6 +73,9 @@ function finish(code) {
   app.exit(code)
 }
 app.disableHardwareAcceleration()
+app.commandLine.appendSwitch('no-sandbox')
+app.commandLine.appendSwitch('disable-gpu')
+process.on('uncaughtException', error => { record('uncaught', String(error && (error.message || error))); finish(9) })
 app.whenReady().then(() => {
   let updaterModule
   try {
@@ -104,7 +107,7 @@ app.whenReady().then(() => {
     record('setup-failed', String(error && (error.message || error)))
     finish(7)
   }
-  setTimeout(() => { record('timeout'); finish(8) }, 180000)
+  setTimeout(() => { record('timeout'); finish(8) }, 120000)
 })
 `)
 
@@ -128,7 +131,7 @@ const port = server.address().port
 const feedUrl = `http://127.0.0.1:${port}/`
 console.log(`feed served at ${feedUrl} (advertised ${advertisedVersion})`)
 
-const child = spawn(electronExe, [harnessDir], {
+const child = spawn(electronExe, ['--no-sandbox', '--disable-gpu', harnessDir], {
   env: {
     ...process.env,
     TSF_INSTALL_DIR: resolve(installDir),
