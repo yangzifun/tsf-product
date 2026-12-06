@@ -249,7 +249,7 @@ jobs:
           $electron = 'apps/desktop/.desktop-build/targets/win-x64/electron/electron.exe'
           if (-not (Test-Path $electron)) { throw "packaging Electron binary not found at $electron" }
           Write-Host ("electron: {0}" -f $electron)
-          node scripts/tsf-update-e2e.mjs --install-dir=$target --installer=$installer.FullName --electron-exe=$electron
+          node scripts/tsf-update-e2e.mjs "--install-dir=$target" "--installer=$($installer.FullName)" "--electron-exe=$electron"
           if ($LASTEXITCODE -ne 0) { throw 'shipped updater path did not complete' }
           $global:LASTEXITCODE = 0
 
