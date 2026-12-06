@@ -461,6 +461,49 @@ jobs:
         run: |
           node scripts/verify-shipped-tsf.mjs apps/desktop/.desktop-build/targets/linux-x64/unsigned-artifacts/linux-unpacked
 
+      - name: Boot the AppImage and probe the Web UI
+        if: success()
+        continue-on-error: true
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          # Reaches past payload inspection into "the Linux product actually starts and serves
+          # its UI". Non-blocking: a hosted runner may lack the desktop session Electron expects.
+          set -u
+          dir='apps/desktop/.desktop-build/targets/linux-x64/unsigned-artifacts'
+          image="$(find "$dir" -maxdepth 1 -name '*.AppImage' | head -1)"
+          [ -n "$image" ] || { echo 'no AppImage produced'; exit 0; }
+          chmod +x "$image"
+          log="$RUNNER_TEMP/tsf-appimage.log"
+          xvfb-run -a "$image" --no-sandbox > "$log" 2>&1 &
+          launcher=$!
+          port=''
+          for attempt in $(seq 1 24); do
+            sleep 5
+            port="$(grep -oE 'http://127\.0\.0\.1:[0-9]+' "$log" | head -1 | grep -oE '[0-9]+$' || true)"
+            if [ -z "$port" ]; then
+              port="$(ss -ltnp 2>/dev/null | grep -E 'tsf|electron' | grep -oE '127\.0\.0\.1:[0-9]+' | head -1 | cut -d: -f2 || true)"
+            fi
+            [ -n "$port" ] && break
+          done
+          if [ -z "$port" ]; then
+            echo 'no listening port discovered; AppImage did not come up in this session'
+            tail -40 "$log" || true
+            kill "$launcher" 2>/dev/null || true
+            exit 0
+          fi
+          echo "client listening on port $port"
+          body="$(curl -fsSL --max-time 30 "http://127.0.0.1:$port/" || true)"
+          echo "response head: $(printf '%s' "$body" | head -c 300)"
+          case "$body" in
+            *TSF*) echo 'installed client served a TSF-branded page' ;;
+            *'authentication required'*) echo 'installed client served its Web UI authentication gate' ;;
+            *) echo 'AppImage answered HTTP but the body is neither TSF-branded nor the auth gate'; kill "$launcher" 2>/dev/null || true; exit 1 ;;
+          esac
+          echo 'AppImage boot probe passed'
+          kill "$launcher" 2>/dev/null || true
+          pkill -f 'tsf-appimage' 2>/dev/null || true
+          pkill -f 'tsf-0.2.2' 2>/dev/null || true
       - name: Verify the AppImage
         run: |
           set -euo pipefail
