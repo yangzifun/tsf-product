@@ -230,6 +230,7 @@ jobs:
             taskkill /IM TSF.exe /T /F *> $null
             Get-Process -Name 'TSF' -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
             Start-Sleep -Seconds 3
+            $global:LASTEXITCODE = 0
           }
 
       - name: Uninstall the smoke-test installation
@@ -253,6 +254,10 @@ jobs:
           }
           if (-not $removed) { throw 'uninstaller left TSF.exe behind after 3 attempts' }
           Write-Host 'uninstall removed the application'
+          # GitHub's pwsh wrapper exits with $LASTEXITCODE; taskkill above leaves a non-zero
+          # value when no process matched, which must not fail an otherwise successful step.
+          $global:LASTEXITCODE = 0
+          exit 0
       - name: List artifacts
         if: always()
         shell: pwsh
