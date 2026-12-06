@@ -244,10 +244,10 @@ jobs:
           $target = Join-Path $env:RUNNER_TEMP 'tsf-install'
           $installer = Get-ChildItem 'apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts' -Filter '*.exe' |
             Where-Object { $_.Name -notlike '*Uninstall*' } | Select-Object -First 1
-          Push-Location apps/desktop
-          $electron = node -e "console.log(require('electron'))"
-          Pop-Location
-          if (-not (Test-Path $electron)) { throw "electron binary not found at $electron" }
+          # Use the Electron distribution the packaging step already materialized; the repository
+# electron package has no downloaded binary because its install script is not allow-listed.
+          $electron = 'apps/desktop/.desktop-build/targets/win-x64/electron/electron.exe'
+          if (-not (Test-Path $electron)) { throw "packaging Electron binary not found at $electron" }
           Write-Host ("electron: {0}" -f $electron)
           node scripts/tsf-update-e2e.mjs --install-dir=$target --installer=$installer.FullName --electron-exe=$electron
           if ($LASTEXITCODE -ne 0) { throw 'shipped updater path did not complete' }
