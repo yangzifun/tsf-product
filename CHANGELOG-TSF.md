@@ -18,9 +18,18 @@
 - 安装后内置能力断言（`scripts/verify-shipped-tsf.mjs`）：四包、两预设、运行时清单必须随包。
 - 产品文档：`README-TSF.md`、`docs/RELEASE-CHANNELS.md`、`NOTICE-TSF.md`。
 
+## 2026-12-06 · 更新通道与离线部署（P5 收尾）
+
+- **更新 feed 可用**：fork 支持显式 `TSF_UPDATE_FEED_URL`，unsigned 构建也会生成 `app-update.yml` 与 `stable.yml`；流水线把元数据与安装器发布到滚动 `tsf-feed` 发布并回读校验（名称 + sha512）。无需自有域名即可验证更新通道。
+- **CI 测试门禁**：构建产物 + 三包 build/test 前置，失败即不出包。
+- **内置能力断言**：安装后读取 `app.asar` 校验四包、两预设与运行时清单。
+- **离线/私有化文档**：`docs/OFFLINE-DEPLOYMENT.md`。
+- **发布治理**：`docs/RELEASE-CHANNELS.md`、`README-TSF.md`、`NOTICE-TSF.md`。
+
 ## 已知限制
 
-- 当前为 **unsigned 内部通道**：无更新元数据、无自更新；签名与正式 feed 见 `docs/RELEASE-CHANNELS.md`。
+- 当前为 **unsigned 内部通道**：更新元数据已可用，但安装器未签名（首次运行会有 SmartScreen 提示）；签名切换见 `docs/RELEASE-CHANNELS.md`。
 - macOS / Linux 打包未启用（Windows x64 首发）。
 - 中台侧为唯一真相；红蓝战役实体目前仅本地（中台 campaign API 为二期）。
 - 上游 13 项 Windows 平台既有 e2e 断言（POSIX 口径）未修，记录于 `packages/tsf/pentest/docs/MIGRATION-TESTS.md`。
+- **更新流程未做端到端实测**（需装 A 版→发 B 版→应用内检查更新）：CI 仅验证元数据与安装器一致；该用例待签名通道就绪后补。
