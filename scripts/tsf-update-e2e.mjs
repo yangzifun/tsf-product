@@ -90,6 +90,8 @@ app.whenReady().then(() => {
   autoUpdater.autoInstallOnAppQuit = false
   autoUpdater.allowPrerelease = true
   autoUpdater.channel = 'stable'
+  // The harness is not a packaged app; without this electron-updater skips the check silently.
+  autoUpdater.forceDevUpdateConfig = true
   autoUpdater.logger = null
   autoUpdater.on('checking-for-update', () => record('checking-for-update'))
   autoUpdater.on('update-available', info => record('update-available', { version: info && info.version }))
@@ -101,7 +103,7 @@ app.whenReady().then(() => {
   })
   autoUpdater.on('error', error => { record('error', String(error && (error.message || error))); finish(5) })
   try {
-    autoUpdater.setFeedURL({ provider: 'generic', url: process.env.TSF_E2E_FEED, channel: 'stable' })
+    record('module-ready', { exports: Object.keys(updaterModule || {}) })
     autoUpdater.checkForUpdates().catch(error => { record('check-failed', String(error && (error.message || error))); finish(6) })
   } catch (error) {
     record('setup-failed', String(error && (error.message || error)))
@@ -131,6 +133,15 @@ const port = server.address().port
 const feedUrl = `http://127.0.0.1:${port}/`
 console.log(`feed served at ${feedUrl} (advertised ${advertisedVersion})`)
 
+// electron-updater reads this when forceDevUpdateConfig is set, which is how a non-packaged
+// harness reaches the same provider path the installed app uses.
+await writeFile(join(harnessDir, 'dev-app-update.yml'), [
+  'provider: generic',
+  `url: ${feedUrl}`,
+  'channel: stable',
+  'updaterCacheDirName: tsf-update-e2e',
+  '',
+].join('\n'))
 const child = spawn(electronExe, ['--no-sandbox', '--disable-gpu', harnessDir], {
   env: {
     ...process.env,
