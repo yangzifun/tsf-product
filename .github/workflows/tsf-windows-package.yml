@@ -233,6 +233,26 @@ jobs:
             $global:LASTEXITCODE = 0
           }
 
+      - name: Verify the shipped updater path end to end
+        if: success()
+        continue-on-error: true
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          # Drives the electron-updater copy packaged in the installed client against a local feed
+          # that advertises a newer version: detect -> download -> sha512 verify.
+          $target = Join-Path $env:RUNNER_TEMP 'tsf-install'
+          $installer = Get-ChildItem 'apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts' -Filter '*.exe' |
+            Where-Object { $_.Name -notlike '*Uninstall*' } | Select-Object -First 1
+          Push-Location apps/desktop
+          $electron = node -e "console.log(require('electron'))"
+          Pop-Location
+          if (-not (Test-Path $electron)) { throw "electron binary not found at $electron" }
+          Write-Host ("electron: {0}" -f $electron)
+          node scripts/tsf-update-e2e.mjs --install-dir=$target --installer=$installer.FullName --electron-exe=$electron
+          if ($LASTEXITCODE -ne 0) { throw 'shipped updater path did not complete' }
+          $global:LASTEXITCODE = 0
+
       - name: Uninstall the smoke-test installation
         if: success()
         shell: pwsh
