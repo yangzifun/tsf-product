@@ -450,6 +450,10 @@ jobs:
 
       - name: Build and package TSF (AppImage, unsigned)
         shell: bash
+        env:
+          # Separate rolling feed so the Linux channel carries AppImage update metadata.
+          TSF_UPDATE_FEED_URL: https://github.com/yangzifun/tsf-product/releases/download/tsf-feed-linux/
+          TSF_UPDATE_FEED_CHANNEL: stable
         run: |
           pnpm --filter @deepseek-ai/dsh-desktop exec tsx scripts/package-target.ts linux-x64 --unsigned
 
@@ -471,9 +475,42 @@ jobs:
           test -f squashfs-root/resources/app.asar || { echo 'AppImage payload has no app.asar'; exit 1; }
           test -f squashfs-root/resources/runtime/primary-runtime/runtime.json || { echo 'AppImage payload has no primary runtime'; exit 1; }
           grep -q 'Name=TSF' squashfs-root/tsf.desktop
-          echo 'AppImage payload verified (binary, asar, runtime, desktop entry)'
+          test -f squashfs-root/resources/app-update.yml || { echo 'AppImage payload has no updater config'; exit 1; }
+          grep -q 'tsf-feed-linux' squashfs-root/resources/app-update.yml
+          echo 'AppImage payload verified (binary, asar, runtime, desktop entry, updater feed)'
           rm -rf squashfs-root
 
+      - name: Publish Linux update feed
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          dir='apps/desktop/.desktop-build/targets/linux-x64/unsigned-artifacts'
+          meta="$(find "$dir" -maxdepth 1 -name 'stable-linux.yml' | head -1)"
+          image="$(find "$dir" -maxdepth 1 -name '*.AppImage' | head -1)"
+          [ -n "$meta" ] || { echo 'no Linux updater metadata produced'; exit 1; }
+          [ -n "$image" ] || { echo 'no AppImage produced'; exit 1; }
+          echo "feed metadata $(basename "$meta") -> $(basename "$image")"
+          gh release view tsf-feed-linux > /dev/null 2>&1 || \
+            gh release create tsf-feed-linux --title 'TSF update feed (Linux)' --notes 'Rolling AppImage updater feed: stable-linux.yml plus the current AppImage.' --prerelease
+          gh release upload tsf-feed-linux "$meta" "$image" --clobber
+          url='https://github.com/yangzifun/tsf-product/releases/download/tsf-feed-linux/stable-linux.yml'
+          body=''
+          for attempt in 1 2 3 4; do
+            body="$(curl -fsSL --retry 2 --retry-delay 2 --max-time 60 "$url" || true)"
+            case "$body" in *sha512:*) break ;; esac
+            echo "feed metadata not ready yet (attempt $attempt)"
+            sleep 5
+          done
+          [ -n "$body" ] || { echo 'could not download the published Linux feed metadata'; exit 1; }
+          sha="sha512-$(openssl dgst -sha512 -binary "$image" | openssl base64 -A)"
+          echo "feed check: $(basename "$image") $sha"
+          printf '%s\n' "$body" | head -8
+          case "$body" in *"$(basename "$image")"*) ;; *) echo 'feed metadata does not reference the published AppImage'; exit 1 ;; esac
+          case "$body" in *"${sha#sha512-}"*) ;; *) echo 'feed metadata sha512 does not match the AppImage'; exit 1 ;; esac
+          echo 'Linux update feed published and verified'
       - name: Upload AppImage
         if: success()
         uses: actions/upload-artifact@v4
