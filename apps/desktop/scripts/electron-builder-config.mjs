@@ -66,7 +66,9 @@ export function createElectronBuilderConfig(
   if (skipNotarization && (unsigned || resolvedPlatform !== 'darwin')) throw new Error('Skipping notarization requires a signed macOS build')
   const packagesMacOS = targetPlatform === 'darwin' || (targetPlatform === undefined && hostPlatform === 'darwin')
   const packagesWindows = resolvedPlatform === 'win32'
-  const policy = packagesMacOS && unsigned ? undefined : resolveDesktopPolicyEnvironment(env)
+  // TSF fork: the Linux target ships unsigned AppImages, so the mandatory-update policy that only
+  // Windows and macOS consume stays out of the Linux package instead of requiring its origins.
+  const policy = unsigned && resolvedPlatform !== 'win32' ? undefined : resolveDesktopPolicyEnvironment(env)
   if (resolvedPlatform === 'win32') installWindowsDirectoryInstaller()
   const macOSSigning = packagesMacOS && !unsigned ? resolveMacOSSigningEnvironment(env) : undefined
   if (packagesMacOS && !unsigned && !skipNotarization) resolveMacOSNotarizationEnvironment(env)
@@ -264,8 +266,20 @@ export function createElectronBuilderConfig(
       target: ['nsis'],
     },
     linux: {
-      category: 'Development',
+      icon: fileURLToPath(new URL('../resources/icon.png', import.meta.url)),
+      category: 'Utility',
       target: ['AppImage'],
+      executableName: 'tsf',
+      synopsis: 'TSF security service client',
+      description: 'TSF 安全服务客户端：渗透测试与红蓝对抗',
+      desktop: {
+        entry: {
+          Name: 'TSF',
+          Comment: 'TSF 安全服务客户端',
+          Categories: 'Utility;Security;Network;',
+          StartupWMClass: 'tsf',
+        },
+      },
     },
     nsis: {
       uninstallDisplayName: '${productName}',

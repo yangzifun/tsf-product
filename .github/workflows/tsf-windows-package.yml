@@ -370,3 +370,141 @@ jobs:
             --title "TSF $version unsigned build #${{ github.run_number }}" `
             --notes "Automated unsigned Windows x64 build of commit ${{ github.sha }}. Signing, feed origin and the product domains are still placeholders for this internal channel." `
             --prerelease
+  package-linux:
+    name: Package TSF for Linux x64
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.21.0
+          cache: pnpm
+
+      - name: Install native toolchain
+        run: |
+          # The repository builds its Linux sandbox helpers from source: flock links against
+          # the Node headers shipped with the setup-node distribution and landlock-run needs musl.
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+          cc --version | head -1
+          musl-gcc --version | head -1
+
+      - name: Fetch pinned vendored tarball
+        run: |
+          mkdir -p vendor-tarballs
+          dest='vendor-tarballs/xlsx-0.20.3.tgz'
+          curl -fsSL --retry 4 --retry-delay 3 --max-time 300 -o "$dest" 'https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz'
+          actual="sha512-$(openssl dgst -sha512 -binary "$dest" | openssl base64 -A)"
+          expected='sha512-oLDq3jw7AcLqKWH2AhCpVTZl8mf6X2YReP+Neh0SJUzV/BdZYjth94tG5toiMB1PPrYtxOCfaoUCkvtuH+3AJA=='
+          echo "xlsx $actual"
+          [ "$actual" = "$expected" ] || { echo 'vendored xlsx tarball integrity mismatch'; exit 1; }
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --trust-lockfile
+
+      - name: Verify branch identity
+        run: |
+          echo "Building $GITHUB_SHA on $GITHUB_REF_NAME"
+          node -e "const p=require('./package.json'); if(p.name!=='@deepseek-ai/dsh-root') throw new Error('unexpected root manifest'); console.log('root', p.name, p.version)"
+
+      - name: Build repository artifacts
+        run: pnpm run build:artifacts
+
+      - name: Build and test the TSF packages
+        run: |
+          set -euo pipefail
+          for pkg in @deepseek-ai/dsh-tsf-pentest @deepseek-ai/dsh-tsf-guard @deepseek-ai/dsh-tsf-redblue; do
+            echo "=== build $pkg ==="
+            pnpm --filter "$pkg" build
+          done
+          for pkg in @deepseek-ai/dsh-tsf-pentest @deepseek-ai/dsh-tsf-guard @deepseek-ai/dsh-tsf-redblue; do
+            echo "=== test $pkg ==="
+            pnpm --filter "$pkg" test
+          done
+          echo 'TSF package build and tests passed'
+
+      - name: Write desktop release environment
+        run: |
+          # The Linux target reads the non-Windows release environment file (the loader falls
+          # back to .env.macos for platforms other than win32).
+          release_id="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+          cat > apps/desktop/.env.macos <<EOF
+          DSH_DESKTOP_APP_ID=com.tsf.client
+          DSH_DESKTOP_AUTO_UPDATE_ENV=test
+          DOWNLOAD_TEST_ORIGIN=https://update.tsf.example
+          DOWNLOAD_TEST_RELEASE_ID=$release_id
+          DSH_DESKTOP_MANDATORY_UPDATE_TEST_ORIGIN=https://update.tsf.example
+          DSH_DESKTOP_MANDATORY_UPDATE_PROD_ORIGIN=https://update.tsf.example
+          DSH_DESKTOP_MANDATORY_UPDATE_CONFIG='{"allowedAuthOrigins":["https://update.tsf.example"]}'
+          EOF
+          echo "wrote apps/desktop/.env.macos"
+
+      - name: Build and package TSF (AppImage, unsigned)
+        shell: bash
+        run: |
+          pnpm --filter @deepseek-ai/dsh-desktop exec tsx scripts/package-target.ts linux-x64 --unsigned
+
+      - name: Verify the packaged TSF capability
+        run: |
+          node scripts/verify-shipped-tsf.mjs apps/desktop/.desktop-build/targets/linux-x64/unsigned-artifacts/linux-unpacked
+
+      - name: Verify the AppImage
+        run: |
+          set -euo pipefail
+          dir='apps/desktop/.desktop-build/targets/linux-x64/unsigned-artifacts'
+          image="$(find "$dir" -maxdepth 1 -name '*.AppImage' | head -1)"
+          [ -n "$image" ] || { echo 'no AppImage produced'; exit 1; }
+          chmod +x "$image"
+          size=$(stat -c %s "$image")
+          echo "AppImage $image ($size bytes)"
+          "$image" --appimage-extract > /dev/null
+          test -x squashfs-root/tsf || { echo 'AppImage payload has no tsf executable'; exit 1; }
+          test -f squashfs-root/resources/app.asar || { echo 'AppImage payload has no app.asar'; exit 1; }
+          test -f squashfs-root/resources/runtime/primary-runtime/runtime.json || { echo 'AppImage payload has no primary runtime'; exit 1; }
+          grep -q 'Name=TSF' squashfs-root/tsf.desktop
+          echo 'AppImage payload verified (binary, asar, runtime, desktop entry)'
+          rm -rf squashfs-root
+
+      - name: Upload AppImage
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tsf-linux-x64-unsigned-${{ github.run_number }}
+          if-no-files-found: error
+          retention-days: 30
+          path: apps/desktop/.desktop-build/targets/linux-x64/unsigned-artifacts/*.AppImage
+
+      - name: Upload packaging evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tsf-linux-packaging-evidence-${{ github.run_number }}
+          if-no-files-found: ignore
+          retention-days: 7
+          path: apps/desktop/.desktop-build/packaging-runs/**
+
+      - name: Publish unsigned Linux release
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          tag="v$version-ci-linux.${{ github.run_number }}"
+          dir='apps/desktop/.desktop-build/targets/linux-x64/unsigned-artifacts'
+          files=()
+          while IFS= read -r file; do files+=("$file"); done < <(find "$dir" -maxdepth 1 -name '*.AppImage')
+          [ ${#files[@]} -gt 0 ] || { echo 'no AppImage to publish'; exit 1; }
+          gh release create "$tag" "${files[@]}" \
+            --title "TSF $version unsigned Linux build #${{ github.run_number }}" \
+            --notes "Automated unsigned Linux x64 AppImage of commit ${{ github.sha }}. Placeholder feed origins; signing is not available for this internal channel." \
+            --prerelease
