@@ -121,6 +121,11 @@ jobs:
 
       - name: Build and package TSF (unsigned)
         shell: pwsh
+        env:
+          # Rolling GitHub release used as the generic updater feed; the fork lets an explicit
+          # feed URL drive update metadata even for unsigned internal builds.
+          TSF_UPDATE_FEED_URL: https://github.com/yangzifun/tsf-product/releases/download/tsf-feed/
+          TSF_UPDATE_FEED_CHANNEL: stable
         run: |
           pnpm --filter @deepseek-ai/dsh-desktop exec tsx scripts/package-target.ts win-x64 --unsigned
 
@@ -151,6 +156,13 @@ jobs:
             Write-Host ("bundled CLI version: {0}" -f $version)
             if (-not $version) { throw 'bundled CLI produced no version output' }
           } else { Write-Host 'bundled CLI launcher not present at the expected path' }
+          $updateConfig = Join-Path $target 'resources\app-update.yml'
+          if (Test-Path $updateConfig) {
+            $updateText = Get-Content $updateConfig -Raw
+            $updateLines = ($updateText -split "`n" | Where-Object { $_ -match 'url|channel' } | ForEach-Object { $_.Trim() }) -join '; '
+            Write-Host ("app-update.yml: {0}" -f $updateLines)
+            if ($updateText -notmatch 'tsf-feed') { throw 'shipped updater config does not point at the TSF feed' }
+          } else { Write-Host 'app-update.yml not present (updater metadata disabled for this build)' }
 
       - name: Verify the packaged TSF capability
         if: success()
@@ -209,6 +221,34 @@ jobs:
           retention-days: 7
           path: |
             apps/desktop/.desktop-build/packaging-runs/**
+
+      - name: Publish update feed
+        if: success()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # The rolling `tsf-feed` release is the generic updater feed: stable.yml plus the
+          # current installer. The shipped app reads this directory for updates.
+          $dir = 'apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts'
+          $meta = Get-ChildItem $dir -Filter 'stable.yml' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $meta) { throw "no updater metadata (stable.yml) under $dir" }
+          $installer = Get-ChildItem $dir -Filter '*.exe' | Where-Object { $_.Name -notlike '*Uninstall*' } | Select-Object -First 1
+          if (-not $installer) { throw 'no installer produced' }
+          Write-Host ("feed metadata {0} -> {1}" -f $meta.Name, $installer.Name)
+          gh release view tsf-feed *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create tsf-feed --title 'TSF update feed' --notes 'Rolling generic updater feed: stable.yml plus the current installer.' --prerelease
+          }
+          gh release upload tsf-feed $meta.FullName $installer.FullName --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'feed upload failed' }
+          $url = 'https://github.com/yangzifun/tsf-product/releases/download/tsf-feed/stable.yml'
+          $body = (Invoke-WebRequest -Uri $url -MaximumRedirection 5 -UseBasicParsing -TimeoutSec 60).Content
+          $sha = [Convert]::ToBase64String([System.Security.Cryptography.SHA512]::Create().ComputeHash([System.IO.File]::ReadAllBytes($installer.FullName)))
+          Write-Host ("feed check: installer={0} sha512-{1}" -f $installer.Name, $sha)
+          if ($body -notmatch [regex]::Escape($installer.Name)) { throw 'feed metadata does not reference the published installer' }
+          if ($body -notmatch [regex]::Escape($sha)) { throw 'feed metadata sha512 does not match the installer' }
+          Write-Host 'update feed published and verified'
 
       - name: Publish unsigned release
         if: success()

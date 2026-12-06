@@ -99,7 +99,14 @@ export function createElectronBuilderConfig(
   if (windowsSigner !== undefined) {
     installWindowsNsisBootstrapSigner({ sign: windowsSigner })
   }
-  const update = unsigned ? undefined : resolveDesktopAutoUpdateConfig(env, resolvedPlatform, resolvedArch)
+  // TSF fork: an explicit feed directory drives the updater even for unsigned internal builds, so
+  // the update channel can be exercised without a signed release. The directory must serve the
+  // channel metadata file next to the installer (a rolling GitHub release works).
+  const tsfFeedUrl = (env.TSF_UPDATE_FEED_URL ?? process.env.TSF_UPDATE_FEED_URL)?.trim()
+  const tsfFeedChannel = (env.TSF_UPDATE_FEED_CHANNEL ?? process.env.TSF_UPDATE_FEED_CHANNEL)?.trim() || 'stable'
+  const update = tsfFeedUrl !== undefined && tsfFeedUrl !== ''
+    ? { channel: tsfFeedChannel, publicUrl: tsfFeedUrl.endsWith('/') ? tsfFeedUrl : `${tsfFeedUrl}/` }
+    : unsigned ? undefined : resolveDesktopAutoUpdateConfig(env, resolvedPlatform, resolvedArch)
   if (preparedRuntime !== undefined) buildPaths.dsh = preparedRuntime
   // electron-builder merges extraMetadata into the packaged manifest, so a build version here reaches
   // the artifact names, the update feed, and the installed app.getVersion() the updater compares against.
