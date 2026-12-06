@@ -36,7 +36,7 @@ export function resolveDesktopRetentionRunner(env: NodeJS.ProcessEnv): string {
   const target = resolveDesktopBuildTarget(env)
   const routes = desktopPublishRunnersSchema.parse(JSON.parse(required(env, 'DESKTOP_PUBLISH_RUNNERS')))
   const route = routes[required(env, 'RUNNER_NAME')]
-  if (!route || !route.target.includes(target)
+  if (!route || !route.target.includes(target as 'win-x64' | 'mac-arm64' | 'mac-x64')
     || new Set(Object.values(routes).map(item => item.label)).size !== Object.keys(routes).length) {
     throw new Error('desktop retention: original machine requires a unique artifact routing label')
   }
@@ -68,7 +68,7 @@ export async function retainDesktopCi(env: NodeJS.ProcessEnv, appRoot = resolve(
     attempt: required(env, 'GITHUB_RUN_ATTEMPT'), commit: required(env, 'PACKAGE_SOURCE_SHA'),
     workflowCommit: required(env, 'GITHUB_SHA'), sourceRef: required(env, 'PACKAGE_SOURCE_REF'),
     channel: resolveDesktopUpdateChannel(settings),
-    runnerName: required(env, 'RUNNER_NAME'), target, preset, productVersion: product.version, version,
+    runnerName: required(env, 'RUNNER_NAME'), target: target as 'win-x64' | 'mac-arm64' | 'mac-x64', preset, productVersion: product.version, version,
     testReleaseId: preset === 'test' ? (settings.DOWNLOAD_TEST_RELEASE_ID || null) : null,
     qualification,
   }
