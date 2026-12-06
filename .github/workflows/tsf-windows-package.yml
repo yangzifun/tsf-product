@@ -243,9 +243,22 @@ jobs:
           gh release upload tsf-feed $meta.FullName $installer.FullName --clobber
           if ($LASTEXITCODE -ne 0) { throw 'feed upload failed' }
           $url = 'https://github.com/yangzifun/tsf-product/releases/download/tsf-feed/stable.yml'
-          $body = (Invoke-WebRequest -Uri $url -MaximumRedirection 5 -UseBasicParsing -TimeoutSec 60).Content
+          $tmp = Join-Path $env:RUNNER_TEMP 'feed-check.yml'
+          $body = $null
+          for ($attempt = 1; $attempt -le 4; $attempt++) {
+            Remove-Item $tmp -Force -ErrorAction SilentlyContinue
+            curl.exe -sSL --retry 2 --retry-delay 2 --max-time 60 -o $tmp $url
+            if ($LASTEXITCODE -eq 0 -and (Test-Path $tmp)) {
+              $candidate = Get-Content $tmp -Raw
+              if ($candidate -match 'sha512:' -and $candidate -match 'path:') { $body = $candidate; break }
+            }
+            Write-Host ("feed metadata not ready yet (attempt {0})" -f $attempt)
+            Start-Sleep -Seconds 5
+          }
+          if ($null -eq $body) { throw 'could not download the published feed metadata' }
           $sha = [Convert]::ToBase64String([System.Security.Cryptography.SHA512]::Create().ComputeHash([System.IO.File]::ReadAllBytes($installer.FullName)))
           Write-Host ("feed check: installer={0} sha512-{1}" -f $installer.Name, $sha)
+          Write-Host ("feed metadata body:`n{0}" -f $body)
           if ($body -notmatch [regex]::Escape($installer.Name)) { throw 'feed metadata does not reference the published installer' }
           if ($body -notmatch [regex]::Escape($sha)) { throw 'feed metadata sha512 does not match the installer' }
           Write-Host 'update feed published and verified'
